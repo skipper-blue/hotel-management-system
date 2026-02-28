@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Users - Hotel Management</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+  <link rel="stylesheet" href="/assets/css/theme.css">
+  <link rel="stylesheet" href="/assets/css/layout.css">
+  <link rel="stylesheet" href="/assets/css/components.css">
+</head>
+<body>
+  <div class="topbar">
+    <div class="topbar-left">
+      <button class="topbar-menu-toggle"><i class="bi bi-list"></i></button>
+      <div class="topbar-brand">
+        <img src="/assets/img/logo.svg" alt="Logo">
+        <span>Hotel Management System</span>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="topbar-user">
+        <div class="topbar-user-avatar">A</div>
+        <div class="topbar-user-info">
+          <div class="user-name">Admin</div>
+          <div class="user-role">Super Admin</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sidebar-overlay"></div>
+  <div class="sidebar"></div>
+
+  <div class="layout-wrapper">
+    <div class="main-content">
+      <div class="page-wrapper">
+        <div class="page-header">
+          <h1>Users Management</h1>
+          <p>Create and manage platform users</p>
+          <div class="page-actions">
+            <button class="btn btn-primary" onclick="openCreateModal()">
+              <i class="bi bi-plus-circle"></i> New User
+            </button>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-header">
+            <h3 class="section-title">All Users</h3>
+          </div>
+
+          <div class="search-box">
+            <i class="bi bi-search"></i>
+            <input type="text" id="searchInput" placeholder="Search users..." onkeyup="filterUsers()">
+          </div>
+
+          <div id="usersList"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Create/Edit Modal -->
+  <div id="userModal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="modalTitle">Create New User</h2>
+        <button class="modal-close" onclick="closeModal()"><i class="bi bi-x"></i></button>
+      </div>
+      <div class="modal-body">
+        <form id="userForm">
+          <div class="form-group">
+            <label for="userName">User Name *</label>
+            <input type="text" id="userName" name="name" required>
+          </div>
+          <div class="form-group">
+            <label for="userShop">Motel *</label>
+            <select id="userShop" name="shopId" required>
+              <option value="">-- Select a motel --</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="userRole">Role *</label>
+            <select id="userRole" name="role" required>
+              <option value="ADMIN">Admin</option>
+              <option value="MOTEL_CASHIER">Motel Cashier</option>
+              <option value="RESTAURANT_CASHIER">Restaurant Cashier</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="userPin">PIN (4 digits) *</label>
+            <input type="password" id="userPin" name="pin" maxlength="4" inputmode="numeric" required>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+        <button class="btn btn-primary" onclick="saveUser()">Save User</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/assets/js/store.js"></script>
+  <script src="/assets/js/auth.js"></script>
+  <script src="/assets/js/app.js"></script>
+  <script src="/assets/js/ui.js"></script>
+  <script src="/assets/js/superadmin.js"></script>
+  <script>
+    let currentUserId = null;
+
+    document.addEventListener('DOMContentLoaded', function() {
+      auth.requireRole('SUPER_ADMIN');
+      UI.setupModalClose('userModal');
+      populateShops();
+      loadUsers();
+    });
+
+    function populateShops() {
+      const shops = store.getShops();
+      const select = document.getElementById('userShop');
+      select.innerHTML = '<option value="">-- Select a motel --</option>';
+      
+      shops.forEach(shop => {
+        const option = document.createElement('option');
+        option.value = shop.id;
+        option.textContent = shop.name;
+        select.appendChild(option);
+      });
+    }
+
+    function loadUsers() {
+      const users = store.getUsers();
+      let html = '<table class="table"><thead><tr><th>Name</th><th>Shop</th><th>Role</th><th>Status</th><th>Actions</th></tr></thead><tbody>';
+
+      if (users.length === 0) {
+        html += '<tr><td colspan="5" style="text-align: center;">No users</td></tr>';
+      } else {
+        users.forEach(user => {
+          const shop = user.shopId ? store.getShop(user.shopId) : null;
+          html += `
+            <tr>
+              <td><strong>${user.name}</strong></td>
+              <td>${shop ? shop.name : 'Platform'}</td>
+              <td>${UI.formatRole(user.role)}</td>
+              <td><span class="badge ${user.enabled ? 'badge-success' : 'badge-danger'}">${user.enabled ? 'Active' : 'Disabled'}</span></td>
+              <td>
+                <button class="btn btn-xs btn-primary" onclick="editUser('${user.id}')"><i class="bi bi-pencil"></i></button>
+                <button class="btn btn-xs btn-warning" onclick="resetPin('${user.id}')"><i class="bi bi-key"></i></button>
+                <button class="btn btn-xs btn-danger" onclick="disableUser('${user.id}')"><i class="bi bi-x"></i></button>
+              </td>
+            </tr>
+          `;
+        });
+      }
+
+      html += '</tbody></table>';
+      document.getElementById('usersList').innerHTML = html;
+    }
+
+    function openCreateModal() {
+      currentUserId = null;
+      document.getElementById('modalTitle').textContent = 'Create New User';
+      document.getElementById('userForm').reset();
+      UI.showModal('userModal', true);
+    }
+
+    function editUser(userId) {
+      const user = store.getUser(userId);
+      if (!user) return;
+
+      currentUserId = userId;
+      document.getElementById('modalTitle').textContent = 'Edit User';
+      document.getElementById('userName').value = user.name;
+      document.getElementById('userShop').value = user.shopId || '';
+      document.getElementById('userRole').value = user.role;
+      document.getElementById('userPin').value = '';
+      UI.showModal('userModal', true);
+    }
+
+    function saveUser() {
+      const formData = new FormData(document.getElementById('userForm'));
+      const data = Object.fromEntries(formData);
+
+      if (data.pin.length !== 4) {
+        UI.showAlert('PIN must be 4 digits', 'danger');
+        return;
+      }
+
+      if (currentUserId) {
+        // Update only name and role, not PIN unless provided
+        store.updateUser(currentUserId, {
+          name: data.name,
+          role: data.role,
+          shopId: data.shopId
+        });
+        if (data.pin) {
+          store.updateUser(currentUserId, { pin: data.pin });
+        }
+        UI.showAlert(`User "${data.name}" updated successfully`, 'success');
+      } else {
+        SuperAdminService.createPlatformUser(data.shopId, {
+          name: data.name,
+          role: data.role,
+          pin: data.pin
+        });
+        UI.showAlert(`User "${data.name}" created successfully`, 'success');
+      }
+
+      UI.showModal('userModal', false);
+      loadUsers();
+    }
+
+    function resetPin(userId) {
+      const user = store.getUser(userId);
+      const newPin = prompt(`Enter new PIN for ${user.name}:`, '');
+      if (newPin && newPin.length === 4) {
+        SuperAdminService.resetUserPin(userId, newPin);
+        UI.showAlert(`PIN reset for ${user.name}`, 'success');
+      }
+    }
+
+    function disableUser(userId) {
+      const user = store.getUser(userId);
+      if (confirm(`Disable user "${user.name}"?`)) {
+        SuperAdminService.disableUser(userId);
+        UI.showAlert(`User "${user.name}" disabled`, 'success');
+        loadUsers();
+      }
+    }
+
+    function filterUsers() {
+      const query = document.getElementById('searchInput').value.toLowerCase();
+      const users = store.getUsers();
+      const filtered = users.filter(u => u.name.toLowerCase().includes(query));
+
+      let html = '<table class="table"><thead><tr><th>Name</th><th>Shop</th><th>Role</th><th>Status</th></tr></thead><tbody>';
+
+      if (filtered.length === 0) {
+        html += '<tr><td colspan="4" style="text-align: center;">No users found</td></tr>';
+      } else {
+        filtered.forEach(user => {
+          const shop = user.shopId ? store.getShop(user.shopId) : null;
+          html += `
+            <tr>
+              <td><strong>${user.name}</strong></td>
+              <td>${shop ? shop.name : 'Platform'}</td>
+              <td>${UI.formatRole(user.role)}</td>
+              <td><span class="badge ${user.enabled ? 'badge-success' : 'badge-danger'}">${user.enabled ? 'Active' : 'Disabled'}</span></td>
+            </tr>
+          `;
+        });
+      }
+
+      html += '</tbody></table>';
+      document.getElementById('usersList').innerHTML = html;
+    }
+
+    function closeModal() {
+      UI.showModal('userModal', false);
+    }
+  </script>
+</body>
+</html>

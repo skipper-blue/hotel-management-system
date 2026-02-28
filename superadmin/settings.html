@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Settings - Hotel Management</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+  <link rel="stylesheet" href="/assets/css/theme.css">
+  <link rel="stylesheet" href="/assets/css/layout.css">
+  <link rel="stylesheet" href="/assets/css/components.css">
+</head>
+<body>
+  <div class="topbar">
+    <div class="topbar-left">
+      <button class="topbar-menu-toggle"><i class="bi bi-list"></i></button>
+      <div class="topbar-brand">
+        <img src="/assets/img/logo.svg" alt="Logo">
+        <span>Hotel Management System</span>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="topbar-user">
+        <div class="topbar-user-avatar">A</div>
+        <div class="topbar-user-info">
+          <div class="user-name">Admin</div>
+          <div class="user-role">Super Admin</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sidebar-overlay"></div>
+  <div class="sidebar"></div>
+
+  <div class="layout-wrapper">
+    <div class="main-content">
+      <div class="page-wrapper">
+        <div class="page-header">
+          <h1>Settings</h1>
+          <p>Platform configuration and branding</p>
+        </div>
+
+        <div class="section" style="max-width: 600px;">
+          <div class="section-header">
+            <h3 class="section-title">Platform Settings</h3>
+          </div>
+
+          <form id="settingsForm">
+            <div class="form-group">
+              <label for="appName">Application Name</label>
+              <input type="text" id="appName" name="appName">
+            </div>
+
+            <div class="form-group">
+              <label for="logoUrl">Logo URL</label>
+              <input type="url" id="logoUrl" name="logoUrl">
+            </div>
+
+            <div class="form-group">
+              <label for="vatDefault">Default VAT Rate (%)</label>
+              <input type="number" id="vatDefault" name="vatDefault" value="16">
+            </div>
+
+            <div class="form-group">
+              <label for="receiptPrefix">Motel Receipt Prefix</label>
+              <input type="text" id="receiptPrefix" name="receiptPrefix" placeholder="MOT" maxlength="3">
+            </div>
+
+            <div class="form-group">
+              <label for="restaurantPrefix">Restaurant Receipt Prefix</label>
+              <input type="text" id="restaurantPrefix" name="restaurantPrefix" placeholder="RES" maxlength="3">
+            </div>
+
+            <div class="form-group">
+              <button type="button" class="btn btn-primary" onclick="saveSettings()">Save Settings</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="section" style="max-width: 600px;">
+          <div class="section-header">
+            <h3 class="section-title">System Information</h3>
+          </div>
+
+          <div>
+            <p><strong>Total Motels:</strong> <span id="totalShops">0</span></p>
+            <p><strong>Total Users:</strong> <span id="totalUsers">0</span></p>
+            <p><strong>Database Size:</strong> <span id="dbSize">0 KB</span></p>
+            <p><strong>Last Updated:</strong> <span id="lastUpdate">N/A</span></p>
+          </div>
+
+          <div style="margin-top: 2rem;">
+            <button class="btn btn-outline" onclick="exportData()">
+              <i class="bi bi-download"></i> Export All Data
+            </button>
+            <button class="btn btn-danger" onclick="clearCache()">
+              <i class="bi bi-exclamation-triangle"></i> Clear Cache
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/assets/js/store.js"></script>
+  <script src="/assets/js/auth.js"></script>
+  <script src="/assets/js/app.js"></script>
+  <script src="/assets/js/ui.js"></script>
+  <script src="/assets/js/superadmin.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', function() {
+      auth.requireRole('SUPER_ADMIN');
+      loadSettings();
+      loadSystemInfo();
+    });
+
+    function loadSettings() {
+      const settings = SuperAdminService.getPlatformSettings();
+      
+      document.getElementById('appName').value = settings.branding?.appName || 'Hotel Management System';
+      document.getElementById('logoUrl').value = settings.branding?.logoUrl || '/assets/img/logo.svg';
+      document.getElementById('vatDefault').value = settings.vatDefault || 16;
+      document.getElementById('receiptPrefix').value = 'MOT';
+      document.getElementById('restaurantPrefix').value = 'RES';
+    }
+
+    function saveSettings() {
+      const form = document.getElementById('settingsForm');
+      const formData = new FormData(form);
+      const data = Object.fromEntries(formData);
+
+      const settings = {
+        vatDefault: parseInt(data.vatDefault),
+        branding: {
+          appName: data.appName,
+          logoUrl: data.logoUrl
+        }
+      };
+
+      SuperAdminService.updatePlatformSettings(settings);
+      UI.showAlert('Settings saved successfully', 'success');
+    }
+
+    function loadSystemInfo() {
+      const shops = store.getShops();
+      const users = store.getUsers();
+
+      document.getElementById('totalShops').textContent = shops.length;
+      document.getElementById('totalUsers').textContent = users.length;
+
+      // Calculate approximate DB size
+      const dbSize = JSON.stringify(localStorage).length / 1024;
+      document.getElementById('dbSize').textContent = dbSize.toFixed(2) + ' KB';
+      document.getElementById('lastUpdate').textContent = new Date().toLocaleString();
+    }
+
+    function exportData() {
+      const data = SuperAdminService.exportPlatformData();
+      const dataStr = JSON.stringify(data, null, 2);
+      const dataBlob = new Blob([dataStr], { type: 'application/json' });
+      const url = URL.createObjectURL(dataBlob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'platform-backup-' + new Date().toISOString().split('T')[0] + '.json';
+      link.click();
+      UI.showAlert('Data exported successfully', 'success');
+    }
+
+    function clearCache() {
+      if (confirm('Are you sure you want to clear all cached data? This cannot be undone.')) {
+        localStorage.clear();
+        UI.showAlert('Cache cleared. Please refresh the page.', 'info');
+        setTimeout(() => window.location.reload(), 2000);
+      }
+    }
+  </script>
+</body>
+</html>

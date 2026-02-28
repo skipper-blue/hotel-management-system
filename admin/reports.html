@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reports - Admin</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+  <link rel="stylesheet" href="/assets/css/theme.css">
+  <link rel="stylesheet" href="/assets/css/layout.css">
+  <link rel="stylesheet" href="/assets/css/components.css">
+</head>
+<body>
+  <div class="topbar">
+    <div class="topbar-left">
+      <button class="topbar-menu-toggle"><i class="bi bi-list"></i></button>
+      <div class="topbar-brand">
+        <img src="/assets/img/logo.svg" alt="Logo">
+        <span>Reports</span>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="topbar-user">
+        <div class="topbar-user-avatar">A</div>
+        <div class="topbar-user-info">
+          <div class="user-name">Admin</div>
+          <div class="user-role">Admin</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sidebar-overlay"></div>
+  <div class="sidebar"></div>
+
+  <div class="layout-wrapper">
+    <div class="main-content">
+      <div class="page-wrapper">
+        <div class="page-header">
+          <h1>Hotel Reports</h1>
+          <p>Motel and restaurant performance analytics</p>
+        </div>
+
+        <!-- Date Range -->
+        <div class="section">
+          <div class="section-header">
+            <h3 class="section-title">Date Range</h3>
+          </div>
+          <div class="grid grid-4">
+            <div class="form-group">
+              <label for="dateFrom">From Date</label>
+              <input type="date" id="dateFrom" onchange="updateReport()">
+            </div>
+            <div class="form-group">
+              <label for="dateTo">To Date</label>
+              <input type="date" id="dateTo" onchange="updateReport()">
+            </div>
+            <div style="display: flex; align-items: flex-end; gap: 0.5rem;">
+              <button class="btn btn-sm btn-secondary" onclick="setDateRange(30)">Last 30 Days</button>
+              <button class="btn btn-sm btn-secondary" onclick="setDateRange(0)">This Month</button>
+            </div>
+            <div style="display: flex; align-items: flex-end; gap: 0.5rem;">
+              <button class="btn btn-sm btn-primary" onclick="exportReport()">
+                <i class="bi bi-download"></i> Export CSV
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- KPI Cards -->
+        <div class="section">
+          <div class="section-header">
+            <h3 class="section-title">Summary</h3>
+          </div>
+          <div class="grid grid-4">
+            <div class="card card-stat">
+              <div class="card-body">
+                <div class="stat-value" id="TotalStays">0</div>
+                <div class="stat-label">Total Stays</div>
+              </div>
+            </div>
+
+            <div class="card card-stat">
+              <div class="card-body">
+                <div class="stat-value" id="TotalNights">0</div>
+                <div class="stat-label">Total Nights</div>
+              </div>
+            </div>
+
+            <div class="card card-stat">
+              <div class="card-body">
+                <div class="stat-value" id="MotelRevenue">KES 0</div>
+                <div class="stat-label">Motel Revenue</div>
+              </div>
+            </div>
+
+            <div class="card card-stat">
+              <div class="card-body">
+                <div class="stat-value" id="RestaurantRevenue">KES 0</div>
+                <div class="stat-label">Restaurant Revenue</div>
+              </div>
+            </div>
+
+            <div class="card card-stat">
+              <div class="card-body">
+                <div class="stat-value" id="TotalOrders">0</div>
+                <div class="stat-label">Total Orders</div>
+              </div>
+            </div>
+
+            <div class="card card-stat">
+              <div class="card-body">
+                <div class="stat-value" id="AvgOrderValue">KES 0</div>
+                <div class="stat-label">Avg Order Value</div>
+              </div>
+            </div>
+
+            <div class="card card-stat">
+              <div class="card-body">
+                <div class="stat-value" id="CombinedRevenue">KES 0</div>
+                <div class="stat-label">Combined Revenue</div>
+              </div>
+            </div>
+
+            <div class="card card-stat">
+              <div class="card-body">
+                <div class="stat-value" id="OccupancyRate">0%</div>
+                <div class="stat-label">Occupancy Rate</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-2">
+          <!-- Motel Report -->
+          <div class="section">
+            <div class="section-header">
+              <h3 class="section-title">Motel Report</h3>
+            </div>
+            <div id="motelReportContainer"></div>
+          </div>
+
+          <!-- Restaurant Report -->
+          <div class="section">
+            <div class="section-header">
+              <h3 class="section-title">Restaurant Report</h3>
+            </div>
+            <div id="restaurantReportContainer"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/assets/js/store.js"></script>
+  <script src="/assets/js/auth.js"></script>
+  <script src="/assets/js/app.js"></script>
+  <script src="/assets/js/ui.js"></script>
+  <script src="/assets/js/admin.js"></script>
+  <script src="/assets/js/motel.js"></script>
+  <script src="/assets/js/restaurant.js"></script>
+  <script>
+    const currentUser = auth.getCurrentUser();
+    const currentShopId = currentUser.shopId;
+    const shop = store.getShop(currentShopId);
+
+    document.addEventListener('DOMContentLoaded', function() {
+      auth.requireRole('ADMIN');
+      
+      // Set default dates
+      const today = new Date();
+      const firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
+      
+      document.getElementById('dateFrom').valueAsDate = firstDay;
+      document.getElementById('dateTo').valueAsDate = today;
+
+      updateReport();
+    });
+
+    function setDateRange(days) {
+      const today = new Date();
+      let fromDate;
+
+      if (days === 0) {
+        // This month
+        fromDate = new Date(today.getFullYear(), today.getMonth(), 1);
+      } else {
+        fromDate = new Date(today.getTime() - days * 24 * 60 * 60 * 1000);
+      }
+
+      document.getElementById('dateFrom').valueAsDate = fromDate;
+      document.getElementById('dateTo').valueAsDate = today;
+      updateReport();
+    }
+
+    function updateReport() {
+      const dateFrom = document.getElementById('dateFrom').value;
+      const dateTo = document.getElementById('dateTo').value;
+
+      if (!dateFrom || !dateTo) return;
+
+      const motelReport = AdminService.getMotelReport(currentShopId, dateFrom, dateTo);
+      const restaurantReport = AdminService.getRestaurantReport(currentShopId, dateFrom, dateTo);
+
+      // Calculate occupancy
+      const totalRooms = store.getRooms(currentShopId).length;
+      const avgOccupancy = totalRooms > 0 ? Math.round((motelReport?.avgOccupancy || 0) / totalRooms * 100) : 0;
+
+      // Update KPIs
+      document.getElementById('TotalStays').textContent = motelReport?.stays || 0;
+      document.getElementById('TotalNights').textContent = motelReport?.totalNights || 0;
+      document.getElementById('MotelRevenue').textContent = UI.formatCurrency(motelReport?.revenue || 0, shop.currency);
+      document.getElementById('RestaurantRevenue').textContent = UI.formatCurrency(restaurantReport?.revenue || 0, shop.currency);
+      document.getElementById('TotalOrders').textContent = restaurantReport?.orders || 0;
+      document.getElementById('AvgOrderValue').textContent = restaurantReport?.orders > 0 
+        ? UI.formatCurrency(restaurantReport.revenue / restaurantReport.orders, shop.currency)
+        : 'KES 0';
+      
+      const combined = (motelReport?.revenue || 0) + (restaurantReport?.revenue || 0);
+      document.getElementById('CombinedRevenue').textContent = UI.formatCurrency(combined, shop.currency);
+      document.getElementById('OccupancyRate').textContent = avgOccupancy + '%';
+
+      // Motel report details
+      let motelHtml = `
+        <table class="table">
+          <tr>
+            <td>Total Stays</td>
+            <td style="text-align: right;"><strong>${motelReport?.stays || 0}</strong></td>
+          </tr>
+          <tr>
+            <td>Total Nights</td>
+            <td style="text-align: right;"><strong>${motelReport?.totalNights || 0}</strong></td>
+          </tr>
+          <tr>
+            <td>Revenue</td>
+            <td style="text-align: right;"><strong>${UI.formatCurrency(motelReport?.revenue || 0, shop.currency)}</strong></td>
+          </tr>
+          <tr>
+            <td>Avg Room Rate</td>
+            <td style="text-align: right;"><strong>${UI.formatCurrency(motelReport?.avgRate || 0, shop.currency)}</strong></td>
+          </tr>
+          <tr>
+            <td>Occupancy</td>
+            <td style="text-align: right;"><strong>${avgOccupancy}%</strong></td>
+          </tr>
+        </table>
+      `;
+      document.getElementById('motelReportContainer').innerHTML = motelHtml;
+
+      // Restaurant report details
+      let restaurantHtml = `
+        <table class="table">
+          <tr>
+            <td>Total Orders</td>
+            <td style="text-align: right;"><strong>${restaurantReport?.orders || 0}</strong></td>
+          </tr>
+          <tr>
+            <td>Revenue</td>
+            <td style="text-align: right;"><strong>${UI.formatCurrency(restaurantReport?.revenue || 0, shop.currency)}</strong></td>
+          </tr>
+          <tr>
+            <td>Avg Order Value</td>
+            <td style="text-align: right;"><strong>${restaurantReport?.orders > 0 
+              ? UI.formatCurrency(restaurantReport.revenue / restaurantReport.orders, shop.currency)
+              : 'KES 0'}</strong></td>
+          </tr>
+          <tr>
+            <td>Void Rate</td>
+            <td style="text-align: right;"><strong>${restaurantReport?.voidRate || 0}%</strong></td>
+          </tr>
+        </table>
+      `;
+      document.getElementById('restaurantReportContainer').innerHTML = restaurantHtml;
+    }
+
+    function exportReport() {
+      const dateFrom = document.getElementById('dateFrom').value;
+      const dateTo = document.getElementById('dateTo').value;
+
+      if (!dateFrom || !dateTo) {
+        UI.showAlert('Please select date range', 'danger');
+        return;
+      }
+
+      const motelReport = AdminService.getMotelReport(currentShopId, dateFrom, dateTo);
+      const restaurantReport = AdminService.getRestaurantReport(currentShopId, dateFrom, dateTo);
+
+      let csv = 'HOTEL REPORT,\n';
+      csv += `Date Range,${dateFrom} to ${dateTo}\n\n`;
+
+      csv += 'MOTEL,\n';
+      csv += 'Metric,Value\n';
+      csv += `Total Stays,${motelReport?.stays || 0}\n`;
+      csv += `Total Nights,${motelReport?.totalNights || 0}\n`;
+      csv += `Revenue,${motelReport?.revenue || 0}\n`;
+      csv += `Avg Rate,${motelReport?.avgRate || 0}\n\n`;
+
+      csv += 'RESTAURANT,\n';
+      csv += 'Metric,Value\n';
+      csv += `Total Orders,${restaurantReport?.orders || 0}\n`;
+      csv += `Revenue,${restaurantReport?.revenue || 0}\n`;
+      csv += `Avg Order Value,${restaurantReport?.orders > 0 ? restaurantReport.revenue / restaurantReport.orders : 0}\n`;
+
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `report-${dateFrom}-to-${dateTo}.csv`;
+      a.click();
+      window.URL.revokeObjectURL(url);
+
+      UI.showAlert('Report exported', 'success');
+    }
+  </script>
+</body>
+</html>

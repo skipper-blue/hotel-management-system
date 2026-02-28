@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Orders & Refunds - Restaurant Cashier</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+  <link rel="stylesheet" href="/assets/css/theme.css">
+  <link rel="stylesheet" href="/assets/css/layout.css">
+  <link rel="stylesheet" href="/assets/css/components.css">
+</head>
+<body>
+  <div class="topbar">
+    <div class="topbar-left">
+      <button class="topbar-menu-toggle"><i class="bi bi-list"></i></button>
+      <div class="topbar-brand">
+        <img src="/assets/img/logo.svg" alt="Logo">
+        <span>Cashier</span>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="topbar-user">
+        <div class="topbar-user-avatar">C</div>
+        <div class="topbar-user-info">
+          <div class="user-name">Cashier</div>
+          <div class="user-role">Restaurant Cashier</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sidebar-overlay"></div>
+  <div class="sidebar"></div>
+
+  <div class="layout-wrapper">
+    <div class="main-content">
+      <div class="page-wrapper">
+        <div class="page-header">
+          <h1>Order Management</h1>
+          <p>View orders, manage refunds, and track history</p>
+        </div>
+
+        <!-- Tabs -->
+        <div style="border-bottom: 2px solid var(--color-gray-200); margin-bottom: 1.5rem;">
+          <div style="display: flex; gap: 1rem;">
+            <button class="tab-btn active" onclick="switchTab('pending')">
+              <i class="bi bi-hourglass-split"></i> Pending Orders
+            </button>
+            <button class="tab-btn" onclick="switchTab('completed')">
+              <i class="bi bi-check-circle"></i> Completed Orders
+            </button>
+            <button class="tab-btn" onclick="switchTab('refunds')">
+              <i class="bi bi-arrow-counterclockwise"></i> Refunds
+            </button>
+          </div>
+        </div>
+
+        <!-- Pending Orders -->
+        <div id="pendingTab" class="section">
+          <div class="section-header">
+            <h3 class="section-title">Pending Orders</h3>
+            <input type="text" id="searchPending" placeholder="Search order..." class="search-box" onkeyup="filterPending()">
+          </div>
+
+          <div id="pendingOrdersContainer"></div>
+        </div>
+
+        <!-- Completed Orders -->
+        <div id="completedTab" class="section" style="display: none;">
+          <div class="section-header">
+            <h3 class="section-title">Completed Orders</h3>
+            <input type="text" id="searchCompleted" placeholder="Search order..." class="search-box" onkeyup="filterCompleted()">
+          </div>
+
+          <div id="completedOrdersContainer"></div>
+        </div>
+
+        <!-- Refunds -->
+        <div id="refundsTab" class="section" style="display: none;">
+          <div class="section-header">
+            <h3 class="section-title">Refund History</h3>
+            <input type="text" id="searchRefunds" placeholder="Search refund..." class="search-box" onkeyup="filterRefunds()">
+          </div>
+
+          <div id="refundsContainer"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Void Order Modal -->
+  <div id="voidModal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>Void Order</h2>
+        <button class="modal-close" onclick="closeVoidModal()"><i class="bi bi-x"></i></button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="voidReason">Reason for Void</label>
+          <select id="voidReason">
+            <option value="">-- Select Reason --</option>
+            <option value="Customer Request">Customer Request</option>
+            <option value="Wrong Order">Wrong Order</option>
+            <option value="Item Out of Stock">Item Out of Stock</option>
+            <option value="Quality Issue">Quality Issue</option>
+            <option value="System Error">System Error</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="voidNotes">Additional Notes</label>
+          <textarea id="voidNotes" rows="2"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" onclick="closeVoidModal()">Cancel</button>
+        <button class="btn btn-danger" onclick="confirmVoid()">Confirm Void</button>
+      </div>
+    </div>
+  </div>
+
+  <style>
+    .tab-btn {
+      background: none;
+      border: none;
+      padding: 1rem 1.5rem;
+      cursor: pointer;
+      font-weight: 500;
+      color: var(--color-gray-600);
+      border-bottom: 3px solid transparent;
+      transition: all var(--transition-base);
+    }
+    .tab-btn:hover {
+      color: var(--color-primary);
+    }
+    .tab-btn.active {
+      color: var(--color-primary);
+      border-bottom-color: var(--color-primary);
+    }
+    .order-card {
+      border: 1px solid var(--color-gray-200);
+      padding: 1rem;
+      margin-bottom: 1rem;
+      border-radius: var(--radius-sm);
+    }
+  </style>
+
+  <script src="/assets/js/store.js"></script>
+  <script src="/assets/js/auth.js"></script>
+  <script src="/assets/js/app.js"></script>
+  <script src="/assets/js/ui.js"></script>
+  <script src="/assets/js/restaurant.js"></script>
+  <script>
+    const currentShopId = auth.getCurrentUser().shopId;
+    const shop = store.getShop(currentShopId);
+    let voidOrderId = null;
+
+    document.addEventListener('DOMContentLoaded', function() {
+      auth.requireRole('RESTAURANT_CASHIER');
+      
+      UI.initializeTopbar();
+      UI.renderSidebar(auth.getCurrentUser().role);
+      UI.setupModalClose('voidModal');
+
+      loadPendingOrders();
+      loadCompletedOrders();
+      loadRefunds();
+    });
+
+    function switchTab(tab) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('div[id$="Tab"]').forEach(t => t.style.display = 'none');
+
+      event.target.classList.add('active');
+      document.getElementById(tab + 'Tab').style.display = 'block';
+    }
+
+    function loadPendingOrders() {
+      const orders = store.getOrders(currentShopId).filter(o => o.paymentStatus === 'Pending');
+      
+      let html = '';
+      if (orders.length === 0) {
+        html = '<div class="alert alert-info">No pending orders</div>';
+      } else {
+        orders.forEach(order => {
+          const itemsCount = order.items.length;
+          html += `
+            <div class="order-card">
+              <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 1rem;">
+                <div>
+                  <h4 style="margin: 0;">Order #${order.orderNumber}</h4>
+                  <p style="margin: 0.25rem 0 0 0; font-size: 0.85rem; color: var(--color-gray-600);">
+                    ${itemsCount} items • ${UI.formatDate(order.createdAt)}
+                  </p>
+                </div>
+                <span class="badge badge-warning">Unpaid</span>
+              </div>
+
+              <div style="background: var(--color-gray-50); padding: 0.75rem; border-radius: var(--radius-sm); margin-bottom: 1rem;">
+                <p style="margin: 0; font-size: 0.9rem;">
+                  <strong>${UI.formatCurrency(order.total, shop.currency)}</strong>
+                  <span style="color: var(--color-gray-600); font-size: 0.85rem;"> due</span>
+                </p>
+              </div>
+
+              <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                <button class="btn btn-sm btn-secondary" onclick="viewOrderDetails('${order.id}')">
+                  <i class="bi bi-eye"></i> View
+                </button>
+                <button class="btn btn-sm btn-warning" onclick="openVoidModal('${order.id}')">
+                  <i class="bi bi-x-circle"></i> Void
+                </button>
+              </div>
+            </div>
+          `;
+        });
+      }
+
+      document.getElementById('pendingOrdersContainer').innerHTML = html;
+    }
+
+    function loadCompletedOrders() {
+      const orders = store.getOrders(currentShopId)
+        .filter(o => o.paymentStatus === 'Paid')
+        .reverse()
+        .slice(0, 50);
+      
+      let html = '';
+      if (orders.length === 0) {
+        html = '<div class="alert alert-info">No completed orders</div>';
+      } else {
+        html = '<table class="table"><thead><tr><th>Order</th><th>Items</th><th>Amount</th><th>Method</th><th>Date</th><th>Actions</th></tr></thead><tbody>';
+
+        orders.forEach(order => {
+          const payment = store.getPayments(currentShopId).find(p => p.orderId === order.id);
+          html += `<tr>
+            <td><strong>#${order.orderNumber}</strong></td>
+            <td>${order.items.length} items</td>
+            <td>${UI.formatCurrency(order.total, shop.currency)}</td>
+            <td>${payment?.method || 'N/A'}</td>
+            <td>${UI.formatDate(order.createdAt)}</td>
+            <td>
+              <button class="btn btn-xs btn-secondary" onclick="viewOrderDetails('${order.id}')"><i class="bi bi-eye"></i></button>
+              <button class="btn btn-xs btn-danger" onclick="openRefundModal('${payment?.id}')">Refund</button>
+            </td>
+          </tr>`;
+        });
+
+        html += '</tbody></table>';
+      }
+
+      document.getElementById('completedOrdersContainer').innerHTML = html;
+    }
+
+    function loadRefunds() {
+      const auditLog = store.getAuditLog(currentShopId).filter(log => log.action === 'VOID_ORDER' || log.action === 'REFUND_PAYMENT').reverse().slice(0, 30);
+      
+      let html = '';
+      if (auditLog.length === 0) {
+        html = '<div class="alert alert-info">No refunds or voids recorded</div>';
+      } else {
+        html = '<table class="table"><thead><tr><th>Type</th><th>Reference</th><th>Reason</th><th>Date</th><th>User</th></tr></thead><tbody>';
+
+        auditLog.forEach(log => {
+          const type = log.action === 'VOID_ORDER' ? 'Void' : 'Refund';
+          html += `<tr>
+            <td><span class="badge badge-danger">${type}</span></td>
+            <td>${log.details?.reference || log.details?.orderId || 'N/A'}</td>
+            <td>${log.details?.reason || log.description}</td>
+            <td>${UI.formatDate(log.timestamp)}</td>
+            <td>${log.user}</td>
+          </tr>`;
+        });
+
+        html += '</tbody></table>';
+      }
+
+      document.getElementById('refundsContainer').innerHTML = html;
+    }
+
+    function filterPending() {
+      const query = document.getElementById('searchPending').value.toLowerCase();
+      const orders = store.getOrders(currentShopId).filter(o => 
+        o.paymentStatus === 'Pending' && o.orderNumber.toString().includes(query)
+      );
+
+      let html = '';
+      if (orders.length === 0) {
+        html = '<div class="alert alert-info">No orders found</div>';
+      } else {
+        orders.forEach(order => {
+          const itemsCount = order.items.length;
+          html += `
+            <div class="order-card">
+              <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 1rem;">
+                <div>
+                  <h4 style="margin: 0;">Order #${order.orderNumber}</h4>
+                  <p style="margin: 0.25rem 0 0 0; font-size: 0.85rem; color: var(--color-gray-600);">
+                    ${itemsCount} items • ${UI.formatDate(order.createdAt)}
+                  </p>
+                </div>
+                <span class="badge badge-warning">Unpaid</span>
+              </div>
+
+              <div style="background: var(--color-gray-50); padding: 0.75rem; border-radius: var(--radius-sm); margin-bottom: 1rem;">
+                <p style="margin: 0; font-size: 0.9rem;">
+                  <strong>${UI.formatCurrency(order.total, shop.currency)}</strong>
+                  <span style="color: var(--color-gray-600); font-size: 0.85rem;"> due</span>
+                </p>
+              </div>
+
+              <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                <button class="btn btn-sm btn-secondary" onclick="viewOrderDetails('${order.id}')">
+                  <i class="bi bi-eye"></i> View
+                </button>
+                <button class="btn btn-sm btn-warning" onclick="openVoidModal('${order.id}')">
+                  <i class="bi bi-x-circle"></i> Void
+                </button>
+              </div>
+            </div>
+          `;
+        });
+      }
+
+      document.getElementById('pendingOrdersContainer').innerHTML = html;
+    }
+
+    function filterCompleted() {
+      const query = document.getElementById('searchCompleted').value.toLowerCase();
+      const orders = store.getOrders(currentShopId)
+        .filter(o => o.paymentStatus === 'Paid' && o.orderNumber.toString().includes(query))
+        .reverse()
+        .slice(0, 50);
+
+      let html = '';
+      if (orders.length === 0) {
+        html = '<div class="alert alert-info">No orders found</div>';
+      } else {
+        html = '<table class="table"><thead><tr><th>Order</th><th>Items</th><th>Amount</th><th>Method</th><th>Date</th><th>Actions</th></tr></thead><tbody>';
+
+        orders.forEach(order => {
+          const payment = store.getPayments(currentShopId).find(p => p.orderId === order.id);
+          html += `<tr>
+            <td><strong>#${order.orderNumber}</strong></td>
+            <td>${order.items.length} items</td>
+            <td>${UI.formatCurrency(order.total, shop.currency)}</td>
+            <td>${payment?.method || 'N/A'}</td>
+            <td>${UI.formatDate(order.createdAt)}</td>
+            <td>
+              <button class="btn btn-xs btn-secondary" onclick="viewOrderDetails('${order.id}')"><i class="bi bi-eye"></i></button>
+              <button class="btn btn-xs btn-danger" onclick="openRefundModal('${payment?.id}')">Refund</button>
+            </td>
+          </tr>`;
+        });
+
+        html += '</tbody></table>';
+      }
+
+      document.getElementById('completedOrdersContainer').innerHTML = html;
+    }
+
+    function filterRefunds() {
+      const query = document.getElementById('searchRefunds').value.toLowerCase();
+      const auditLog = store.getAuditLog(currentShopId)
+        .filter(log => 
+          (log.action === 'VOID_ORDER' || log.action === 'REFUND_PAYMENT') &&
+          (log.details?.reference?.toString().includes(query) || log.description.toLowerCase().includes(query))
+        )
+        .reverse()
+        .slice(0, 30);
+
+      let html = '';
+      if (auditLog.length === 0) {
+        html = '<div class="alert alert-info">No refunds or voids found</div>';
+      } else {
+        html = '<table class="table"><thead><tr><th>Type</th><th>Reference</th><th>Reason</th><th>Date</th><th>User</th></tr></thead><tbody>';
+
+        auditLog.forEach(log => {
+          const type = log.action === 'VOID_ORDER' ? 'Void' : 'Refund';
+          html += `<tr>
+            <td><span class="badge badge-danger">${type}</span></td>
+            <td>${log.details?.reference || log.details?.orderId || 'N/A'}</td>
+            <td>${log.details?.reason || log.description}</td>
+            <td>${UI.formatDate(log.timestamp)}</td>
+            <td>${log.user}</td>
+          </tr>`;
+        });
+
+        html += '</tbody></table>';
+      }
+
+      document.getElementById('refundsContainer').innerHTML = html;
+    }
+
+    function openVoidModal(orderId) {
+      voidOrderId = orderId;
+      document.getElementById('voidReason').value = '';
+      document.getElementById('voidNotes').value = '';
+      UI.showModal('voidModal', true);
+    }
+
+    function confirmVoid() {
+      const reason = document.getElementById('voidReason').value;
+      const notes = document.getElementById('voidNotes').value;
+
+      if (!reason) {
+        UI.showAlert('Please select a reason', 'danger');
+        return;
+      }
+
+      const order = store.getOrder(voidOrderId);
+      order.status = 'Voided';
+
+      store.addAuditLog(currentShopId, 'VOID_ORDER', `Voided order ${order.orderNumber}`, {
+        orderId: voidOrderId,
+        orderNumber: order.orderNumber,
+        reason,
+        notes
+      });
+
+      closeVoidModal();
+      loadPendingOrders();
+      loadRefunds();
+      UI.showAlert('Order voided successfully', 'success');
+    }
+
+    function openRefundModal(paymentId) {
+      const amount = prompt('Enter refund amount:', '');
+      if (amount && parseFloat(amount) > 0) {
+        const payment = store.getPayment(paymentId);
+        store.addAuditLog(currentShopId, 'REFUND_PAYMENT', `Refunded payment ${paymentId}`, {
+          paymentId,
+          amount: parseFloat(amount),
+          originalAmount: payment.amount
+        });
+
+        // Create refund record
+        store.addAuditLog(currentShopId, 'REFUND_PAYMENT', `Payment refund processed`, {
+          reference: paymentId,
+          amount: parseFloat(amount),
+          reason: prompt('Refund reason:', '')
+        });
+
+        loadCompletedOrders();
+        loadRefunds();
+        UI.showAlert(`Refund of ${UI.formatCurrency(parseFloat(amount), shop.currency)} processed`, 'success');
+      }
+    }
+
+    function viewOrderDetails(orderId) {
+      const order = store.getOrder(orderId);
+      alert(`Order #${order.orderNumber}\nItems: ${order.items.length}\nTotal: ${UI.formatCurrency(order.total, shop.currency)}\nStatus: ${order.paymentStatus}`);
+    }
+
+    function closeVoidModal() {
+      UI.showModal('voidModal', false);
+      voidOrderId = null;
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Motel Details - Hotel Management</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+  <link rel="stylesheet" href="/assets/css/theme.css">
+  <link rel="stylesheet" href="/assets/css/layout.css">
+  <link rel="stylesheet" href="/assets/css/components.css">
+</head>
+<body>
+  <div class="topbar">
+    <div class="topbar-left">
+      <button class="topbar-menu-toggle"><i class="bi bi-list"></i></button>
+      <div class="topbar-brand">
+        <img src="/assets/img/logo.svg" alt="Logo">
+        <span>Hotel Management System</span>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="topbar-user">
+        <div class="topbar-user-avatar">A</div>
+        <div class="topbar-user-info">
+          <div class="user-name">Admin</div>
+          <div class="user-role">Super Admin</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sidebar-overlay"></div>
+  <div class="sidebar"></div>
+
+  <div class="layout-wrapper">
+    <div class="main-content">
+      <div class="page-wrapper">
+        <div class="page-header">
+          <div style="display: flex; gap: 1rem; align-items: center;">
+            <button class="btn btn-ghost" onclick="window.history.back()"><i class="bi bi-arrow-left"></i></button>
+            <div>
+              <h1 id="shopName">Motel</h1>
+              <p id="shopLocation">Location</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tabs -->
+        <div class="tabs">
+          <button class="tab-btn active" onclick="switchTab('overview')">Overview</button>
+          <button class="tab-btn" onclick="switchTab('rooms')">Rooms</button>
+          <button class="tab-btn" onclick="switchTab('users')">Users</button>
+          <button class="tab-btn" onclick="switchTab('menu')">Menu</button>
+          <button class="tab-btn" onclick="switchTab('sales')">Sales</button>
+        </div>
+
+        <!-- Overview Tab -->
+        <div id="overview" class="tab-content active">
+          <div class="grid grid-4">
+            <div class="card card-stat">
+              <div class="card-stat-value" id="roomCount">0</div>
+              <div class="card-stat-label">Total Rooms</div>
+            </div>
+            <div class="card card-stat">
+              <div class="card-stat-value" id="occupiedCount">0</div>
+              <div class="card-stat-label">Occupied</div>
+            </div>
+            <div class="card card-stat">
+              <div class="card-stat-value" id="userCount">0</div>
+              <div class="card-stat-label">Users</div>
+            </div>
+            <div class="card card-stat">
+              <div class="card-stat-value" id="motelRevenue">KSh 0</div>
+              <div class="card-stat-label">Total Revenue</div>
+            </div>
+          </div>
+
+          <div class="section">
+            <div class="section-header">
+              <h3 class="section-title">Motel Information</h3>
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem;">
+              <div>
+                <p><strong>Name:</strong> <span id="infoName"></span></p>
+                <p><strong>Location:</strong> <span id="infoLocation"></span></p>
+                <p><strong>Phone:</strong> <span id="infoPhone"></span></p>
+              </div>
+              <div>
+                <p><strong>Currency:</strong> <span id="infoCurrency"></span></p>
+                <p><strong>VAT Rate:</strong> <span id="infoVAT"></span>%</p>
+                <p><strong>Status:</strong> <span id="infoStatus"></span></p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Rooms Tab -->
+        <div id="rooms" class="tab-content">
+          <div class="section">
+            <div class="section-header">
+              <h3 class="section-title">Rooms</h3>
+            </div>
+            <div id="roomsList"></div>
+          </div>
+        </div>
+
+        <!-- Users Tab -->
+        <div id="users" class="tab-content">
+          <div class="section">
+            <div class="section-header">
+              <h3 class="section-title">Team Members</h3>
+            </div>
+            <div id="usersList"></div>
+          </div>
+        </div>
+
+        <!-- Menu Tab -->
+        <div id="menu" class="tab-content">
+          <div class="section">
+            <div class="section-header">
+              <h3 class="section-title">Menu Items</h3>
+            </div>
+            <div id="menuList"></div>
+          </div>
+        </div>
+
+        <!-- Sales Tab -->
+        <div id="sales" class="tab-content">
+          <div class="section">
+            <div class="section-header">
+              <h3 class="section-title">Sales Summary</h3>
+            </div>
+            <div id="salesList"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/assets/js/store.js"></script>
+  <script src="/assets/js/auth.js"></script>
+  <script src="/assets/js/app.js"></script>
+  <script src="/assets/js/ui.js"></script>
+  <script src="/assets/js/motel.js"></script>
+  <script src="/assets/js/admin.js"></script>
+  <script>
+    const shopId = new URLSearchParams(window.location.search).get('shopId');
+    let currentShop;
+
+    document.addEventListener('DOMContentLoaded', function() {
+      auth.requireRole('SUPER_ADMIN');
+
+      if (!shopId) {
+        window.location.href = '/superadmin/shops.html';
+        return;
+      }
+
+      currentShop = store.getShop(shopId);
+      if (!currentShop) {
+        window.location.href = '/superadmin/shops.html';
+        return;
+      }
+
+      loadShopDetails();
+      setupTabButtons();
+    });
+
+    function loadShopDetails() {
+      // Header
+      document.getElementById('shopName').textContent = currentShop.name;
+      document.getElementById('shopLocation').textContent = currentShop.location;
+
+      // Info
+      document.getElementById('infoName').textContent = currentShop.name;
+      document.getElementById('infoLocation').textContent = currentShop.location;
+      document.getElementById('infoPhone').textContent = currentShop.phone;
+      document.getElementById('infoCurrency').textContent = currentShop.currency;
+      document.getElementById('infoVAT').textContent = currentShop.vat;
+      document.getElementById('infoStatus').innerHTML = `<span class="badge ${currentShop.enabled ? 'badge-success' : 'badge-danger'}">${currentShop.enabled ? 'Active' : 'Disabled'}</span>`;
+
+      // Rooms
+      const rooms = store.getRooms(shopId);
+      const occupied = rooms.filter(r => r.status === 'Occupied').length;
+      document.getElementById('roomCount').textContent = rooms.length;
+      document.getElementById('occupiedCount').textContent = occupied;
+
+      // Users
+      const users = store.getUsers(shopId);
+      document.getElementById('userCount').textContent = users.length;
+
+      // Revenue
+      const stays = store.getStays(shopId);
+      const motelRev = stays.reduce((sum, s) => sum + s.total, 0);
+      document.getElementById('motelRevenue').textContent = UI.formatCurrency(motelRev, currentShop.currency);
+
+      // Load tab content
+      loadRoomsTab();
+      loadUsersTab();
+      loadMenuTab();
+      loadSalesTab();
+    }
+
+    function loadRoomsTab() {
+      const rooms = store.getRooms(shopId);
+      let html = '<table class="table"><thead><tr><th>Room #</th><th>Type</th><th>Rate</th><th>Status</th></tr></thead><tbody>';
+
+      if (rooms.length === 0) {
+        html += '<tr><td colspan="4" style="text-align: center;">No rooms</td></tr>';
+      } else {
+        rooms.forEach(room => {
+          const roomType = store.getRoomType(room.type);
+          const rate = room.rate || (roomType ? roomType.baseRate : 0);
+          html += `
+            <tr>
+              <td><strong>${room.roomNumber}</strong></td>
+              <td>${roomType ? roomType.name : 'N/A'}</td>
+              <td>${UI.formatCurrency(rate, currentShop.currency)}</td>
+              <td><span class="badge ${UI.getBadgeClass(room.status)}">${room.status}</span></td>
+            </tr>
+          `;
+        });
+      }
+
+      html += '</tbody></table>';
+      document.getElementById('roomsList').innerHTML = html;
+    }
+
+    function loadUsersTab() {
+      const users = store.getUsers(shopId);
+      let html = '<table class="table"><thead><tr><th>Name</th><th>Role</th><th>Status</th></tr></thead><tbody>';
+
+      if (users.length === 0) {
+        html += '<tr><td colspan="3" style="text-align: center;">No users</td></tr>';
+      } else {
+        users.forEach(user => {
+          html += `
+            <tr>
+              <td><strong>${user.name}</strong></td>
+              <td>${UI.formatRole(user.role)}</td>
+              <td><span class="badge ${user.enabled ? 'badge-success' : 'badge-danger'}">${user.enabled ? 'Active' : 'Disabled'}</span></td>
+            </tr>
+          `;
+        });
+      }
+
+      html += '</tbody></table>';
+      document.getElementById('usersList').innerHTML = html;
+    }
+
+    function loadMenuTab() {
+      const items = store.getMenuItems(shopId);
+      let html = '<table class="table"><thead><tr><th>Item</th><th>Category</th><th>Price</th><th>Available</th></tr></thead><tbody>';
+
+      if (items.length === 0) {
+        html += '<tr><td colspan="4" style="text-align: center;">No menu items</td></tr>';
+      } else {
+        items.forEach(item => {
+          const cat = store.getMenuCategory(item.categoryId);
+          html += `
+            <tr>
+              <td><strong>${item.name}</strong></td>
+              <td>${cat ? cat.name : 'N/A'}</td>
+              <td>${UI.formatCurrency(item.price, currentShop.currency)}</td>
+              <td><span class="badge ${item.available ? 'badge-success' : 'badge-danger'}">${item.available ? 'Yes' : 'No'}</span></td>
+            </tr>
+          `;
+        });
+      }
+
+      html += '</tbody></table>';
+      document.getElementById('menuList').innerHTML = html;
+    }
+
+    function loadSalesTab() {
+      const report = AdminService.getMotelReport(shopId, new Date(Date.now() - 30*24*60*60*1000), new Date());
+      let html = `
+        <div class="grid grid-3" style="margin-bottom: 2rem;">
+          <div class="card card-stat">
+            <div class="card-stat-value">${report.totalStays}</div>
+            <div class="card-stat-label">Total Stays (30 days)</div>
+          </div>
+          <div class="card card-stat">
+            <div class="card-stat-value">${report.totalNights}</div>
+            <div class="card-stat-label">Total Nights</div>
+          </div>
+          <div class="card card-stat">
+            <div class="card-stat-value">${UI.formatCurrency(report.totalRevenue, currentShop.currency)}</div>
+            <div class="card-stat-label">Total Revenue</div>
+          </div>
+        </div>
+      `;
+
+      // Recent stays
+      html += '<h4 style="margin-top: 2rem; margin-bottom: 1rem;">Recent Stays</h4>';
+      html += '<table class="table table-compact"><thead><tr><th>Guest</th><th>Room</th><th>Nights</th><th>Total</th></tr></thead><tbody>';
+      
+      const stays = store.getStays(shopId).slice(-10);
+      if (stays.length === 0) {
+        html += '<tr><td colspan="4" style="text-align: center;">No stays</td></tr>';
+      } else {
+        stays.forEach(stay => {
+          const guest = store.getGuest(stay.guestId);
+          const room = store.getRoom(stay.roomId);
+          html += `
+            <tr>
+              <td>${guest ? guest.name : 'N/A'}</td>
+              <td>${room ? room.roomNumber : 'N/A'}</td>
+              <td>${stay.nights}</td>
+              <td>${UI.formatCurrency(stay.total, currentShop.currency)}</td>
+            </tr>
+          `;
+        });
+      }
+      html += '</tbody></table>';
+
+      document.getElementById('salesList').innerHTML = html;
+    }
+
+    function switchTab(tabName) {
+      // Hide all tabs
+      document.querySelectorAll('.tab-content').forEach(tab => {
+        tab.classList.remove('active');
+      });
+
+      // Remove active from buttons
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.remove('active');
+      });
+
+      // Show selected tab and button
+      document.getElementById(tabName).classList.add('active');
+      event.target.classList.add('active');
+    }
+
+    function setupTabButtons() {
+      const buttons = document.querySelectorAll('.tab-btn');
+      buttons[0].classList.add('active');
+    }
+  </script>
+</body>
+</html>

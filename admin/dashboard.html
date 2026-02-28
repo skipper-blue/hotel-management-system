@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Dashboard - Hotel Management</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+  <link rel="stylesheet" href="/assets/css/theme.css">
+  <link rel="stylesheet" href="/assets/css/layout.css">
+  <link rel="stylesheet" href="/assets/css/components.css">
+</head>
+<body>
+  <div class="topbar">
+    <div class="topbar-left">
+      <button class="topbar-menu-toggle"><i class="bi bi-list"></i></button>
+      <div class="topbar-brand">
+        <img src="/assets/img/logo.svg" alt="Logo">
+        <span id="brandName">Hotel Management</span>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="topbar-user">
+        <div class="topbar-user-avatar">A</div>
+        <div class="topbar-user-info">
+          <div class="user-name">Admin</div>
+          <div class="user-role">Admin</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sidebar-overlay"></div>
+  <div class="sidebar"></div>
+
+  <div class="layout-wrapper">
+    <div class="main-content">
+      <div class="page-wrapper">
+        <div class="page-header">
+          <h1>Dashboard</h1>
+          <p>Hotel overview and key metrics</p>
+        </div>
+
+        <!-- KPI Cards -->
+        <div class="grid grid-4">
+          <div class="card card-stat">
+            <div class="card-stat-value" id="occupiedRooms">0</div>
+            <div class="card-stat-label">Occupied Rooms</div>
+          </div>
+          <div class="card card-stat">
+            <div class="card-stat-value" id="availableRooms">0</div>
+            <div class="card-stat-label">Available Rooms</div>
+          </div>
+          <div class="card card-stat">
+            <div class="card-stat-value text-primary" id="occupancyRate">0%</div>
+            <div class="card-stat-label">Occupancy Rate</div>
+          </div>
+          <div class="card card-stat">
+            <div class="card-stat-value" id="activeStays">0</div>
+            <div class="card-stat-label">Active Stays</div>
+          </div>
+        </div>
+
+        <!-- Sales & Revenue -->
+        <div class="grid grid-3" style="margin-bottom: 2rem;">
+          <div class="card card-stat">
+            <div class="card-stat-value text-success" id="motelSales">KSh 0</div>
+            <div class="card-stat-label">Motel Sales (Today)</div>
+          </div>
+          <div class="card card-stat">
+            <div class="card-stat-value text-info" id="restaurantSales">KSh 0</div>
+            <div class="card-stat-label">Restaurant Sales (Today)</div>
+          </div>
+          <div class="card card-stat">
+            <div class="card-stat-value" id="pendingBalance">KSh 0</div>
+            <div class="card-stat-label">Pending Balance</div>
+          </div>
+        </div>
+
+        <!-- Quick Actions -->
+        <div class="section">
+          <div class="section-header">
+            <h3 class="section-title">Quick Actions</h3>
+          </div>
+          <div class="grid grid-4" style="gap: 1rem;">
+            <a href="/admin/rooms.html" class="btn btn-primary" style="justify-content: center;">
+              <i class="bi bi-door-closed"></i> Manage Rooms
+            </a>
+            <a href="/admin/stays.html" class="btn btn-primary" style="justify-content: center;">
+              <i class="bi bi-calendar-check"></i> View Stays
+            </a>
+            <a href="/admin/menu.html" class="btn btn-primary" style="justify-content: center;">
+              <i class="bi bi-utensils"></i> Manage Menu
+            </a>
+            <a href="/admin/reports.html" class="btn btn-primary" style="justify-content: center;">
+              <i class="bi bi-graph-up"></i> Reports
+            </a>
+          </div>
+        </div>
+
+        <!-- Recent Stays -->
+        <div class="section">
+          <div class="section-header">
+            <h3 class="section-title">Recent Stays</h3>
+          </div>
+          <div id="recentStaysContainer"></div>
+        </div>
+
+        <!-- Today's Transactions -->
+        <div class="section">
+          <div class="section-header">
+            <h3 class="section-title">Today's Transactions</h3>
+          </div>
+          <div id="transactionsContainer"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/assets/js/store.js"></script>
+  <script src="/assets/js/auth.js"></script>
+  <script src="/assets/js/app.js"></script>
+  <script src="/assets/js/ui.js"></script>
+  <script src="/assets/js/motel.js"></script>
+  <script src="/assets/js/restaurant.js"></script>
+  <script src="/assets/js/admin.js"></script>
+  <script>
+    let currentShopId;
+
+    document.addEventListener('DOMContentLoaded', function() {
+      auth.requireRole('ADMIN');
+      
+      const user = auth.getCurrentUser();
+      currentShopId = user.shopId;
+      
+      const shop = store.getShop(currentShopId);
+      if (shop) {
+        document.getElementById('brandName').textContent = shop.name;
+      }
+
+      const kpis = AdminService.getDashboardKPIs(currentShopId);
+      
+      document.getElementById('occupiedRooms').textContent = kpis.occupiedRooms;
+      document.getElementById('availableRooms').textContent = kpis.availableRooms;
+      document.getElementById('occupancyRate').textContent = kpis.occupancyRate + '%';
+      document.getElementById('activeStays').textContent = kpis.activeStays;
+      document.getElementById('motelSales').textContent = UI.formatCurrency(kpis.todaySales, shop.currency);
+      document.getElementById('restaurantSales').textContent = UI.formatCurrency(0, shop.currency);
+      document.getElementById('pendingBalance').textContent = UI.formatCurrency(kpis.pendingBalance, shop.currency);
+
+      loadRecentStays();
+      loadTransactions();
+    });
+
+    function loadRecentStays() {
+      const stays = store.getStays(currentShopId).slice(-10).reverse();
+      const shop = store.getShop(currentShopId);
+      
+      let html = '<table class="table table-compact"><thead><tr><th>Guest</th><th>Room</th><th>Check-in</th><th>Nights</th><th>Total</th><th>Status</th></tr></thead><tbody>';
+
+      if (stays.length === 0) {
+        html += '<tr><td colspan="6" style="text-align: center;">No stays</td></tr>';
+      } else {
+        stays.forEach(stay => {
+          const guest = store.getGuest(stay.guestId);
+          const room = store.getRoom(stay.roomId);
+          html += `
+            <tr>
+              <td>${guest ? guest.name : 'N/A'}</td>
+              <td><strong>${room ? room.roomNumber : 'N/A'}</strong></td>
+              <td>${UI.formatDate(stay.checkInTime)}</td>
+              <td>${stay.nights}</td>
+              <td>${UI.formatCurrency(stay.total, shop.currency)}</td>
+              <td><span class="badge ${UI.getBadgeClass(stay.status)}">${stay.status}</span></td>
+            </tr>
+          `;
+        });
+      }
+
+      html += '</tbody></table>';
+      document.getElementById('recentStaysContainer').innerHTML = html;
+    }
+
+    function loadTransactions() {
+      const shop = store.getShop(currentShopId);
+      const today = App.getToday();
+      const tomorrow = new Date(today);
+      tomorrow.setDate(tomorrow.getDate() + 1);
+      
+      const payments = store.getPayments(currentShopId, today, tomorrow);
+      
+      let html = '<table class="table table-compact"><thead><tr><th>Time</th><th>Type</th><th>Reference</th><th>Amount</th><th>Method</th></tr></thead><tbody>';
+
+      if (payments.length === 0) {
+        html += '<tr><td colspan="5" style="text-align: center;">No transactions today</td></tr>';
+      } else {
+        payments.forEach(payment => {
+          html += `
+            <tr>
+              <td>${UI.formatTime(payment.createdAt)}</td>
+              <td><span class="badge badge-primary">${payment.type}</span></td>
+              <td>${payment.type === 'MOTEL' ? 'Stay' : 'Order #' + payment.orderNumber}</td>
+              <td><strong>${UI.formatCurrency(payment.amount, shop.currency)}</strong></td>
+              <td>${payment.method}</td>
+            </tr>
+          `;
+        });
+      }
+
+      html += '</tbody></table>';
+      document.getElementById('transactionsContainer').innerHTML = html;
+    }
+  </script>
+</body>
+</html>

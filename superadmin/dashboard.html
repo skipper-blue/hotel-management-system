@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Super Admin Dashboard - Hotel Management</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+  <link rel="stylesheet" href="/assets/css/theme.css">
+  <link rel="stylesheet" href="/assets/css/layout.css">
+  <link rel="stylesheet" href="/assets/css/components.css">
+</head>
+<body>
+  <div class="topbar">
+    <div class="topbar-left">
+      <button class="topbar-menu-toggle"><i class="bi bi-list"></i></button>
+      <div class="topbar-brand">
+        <img src="/assets/img/logo.svg" alt="Logo">
+        <span>Hotel Management System</span>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="topbar-user">
+        <div class="topbar-user-avatar">A</div>
+        <div class="topbar-user-info">
+          <div class="user-name">Admin</div>
+          <div class="user-role">Super Admin</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sidebar-overlay"></div>
+  <div class="sidebar">
+    <!-- Populated by JS -->
+  </div>
+
+  <div class="layout-wrapper">
+    <div class="main-content">
+      <div class="page-wrapper">
+        <div class="page-header">
+          <h1>Dashboard</h1>
+          <p>Platform overview and key metrics</p>
+        </div>
+
+        <!-- Quick action -->
+        <div class="card" style="margin-bottom:2rem; text-align:center;">
+          <a href="/superadmin/shops.html" class="btn" style="padding:1rem 2rem; font-size:1.1rem;">
+            <i class="bi bi-building"></i> Manage Motels
+          </a>
+        </div>
+        <!-- KPI Cards -->
+        <div class="grid grid-4">
+          <div class="card card-stat">
+            <div class="card-stat-value" id="totalMotels">0</div>
+            <div class="card-stat-label">Total Motels</div>
+          </div>
+          <div class="card card-stat">
+            <div class="card-stat-value" id="activeMotels">0</div>
+            <div class="card-stat-label">Active Motels</div>
+          </div>
+          <div class="card card-stat">
+            <div class="card-stat-value" id="totalUsers">0</div>
+            <div class="card-stat-label">Total Users</div>
+          </div>
+          <div class="card card-stat">
+            <div class="card-stat-value" id="totalSales">KSh 0</div>
+            <div class="card-stat-label">Total Sales</div>
+          </div>
+        </div>
+
+        <!-- Additional KPIs -->
+        <div class="grid grid-3" style="margin-bottom: 2rem;">
+          <div class="card card-stat">
+            <div class="card-stat-value text-success" id="motelSales">KSh 0</div>
+            <div class="card-stat-label">Motel Revenue</div>
+          </div>
+          <div class="card card-stat">
+            <div class="card-stat-value text-info" id="restaurantSales">KSh 0</div>
+            <div class="card-stat-label">Restaurant Revenue</div>
+          </div>
+          <div class="card card-stat">
+            <div class="card-stat-value text-primary" id="todaySales">KSh 0</div>
+            <div class="card-stat-label">Today Sales</div>
+          </div>
+        </div>
+
+        <!-- Top Motels -->
+        <div class="section">
+          <div class="section-header">
+            <h3 class="section-title">Top Performing Motels</h3>
+          </div>
+          <div id="topMotelsContainer"></div>
+        </div>
+
+        <!-- Recent Activity -->
+        <div class="section">
+          <div class="section-header">
+            <h3 class="section-title">Recent Activity</h3>
+          </div>
+          <div id="activityContainer"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/assets/js/store.js"></script>
+  <script src="/assets/js/auth.js"></script>
+  <script src="/assets/js/app.js"></script>
+  <script src="/assets/js/ui.js"></script>
+  <script src="/assets/js/superadmin.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', function() {
+      // Require SUPER_ADMIN role
+      auth.requireRole('SUPER_ADMIN');
+
+      // Load dashboard data
+      const dashboard = SuperAdminService.getPlatformDashboard();
+      
+      // Update KPI cards
+      document.getElementById('totalMotels').textContent = dashboard.totalMotels;
+      document.getElementById('activeMotels').textContent = dashboard.activeMotels;
+      document.getElementById('totalUsers').textContent = dashboard.totalUsers;
+      document.getElementById('totalSales').textContent = UI.formatCurrency(dashboard.totalSales);
+      document.getElementById('motelSales').textContent = UI.formatCurrency(dashboard.motelSales);
+      document.getElementById('restaurantSales').textContent = UI.formatCurrency(dashboard.restaurantSales);
+      document.getElementById('todaySales').textContent = UI.formatCurrency(dashboard.todaySales);
+
+      // Top Motels
+      const topMotels = SuperAdminService.getTopMotels(5);
+      let topMotelsHtml = '<table class="table"><thead><tr><th>Motel</th><th>Location</th><th>Revenue</th></tr></thead><tbody>';
+      
+      if (topMotels.length === 0) {
+        topMotelsHtml += '<tr><td colspan="3" style="text-align: center; padding: 2rem;">No data available</td></tr>';
+      } else {
+        topMotels.forEach(motel => {
+          topMotelsHtml += `
+            <tr>
+              <td><strong>${motel.name}</strong></td>
+              <td>${motel.location}</td>
+              <td>${UI.formatCurrency(motel.revenue)}</td>
+            </tr>
+          `;
+        });
+      }
+      topMotelsHtml += '</tbody></table>';
+      document.getElementById('topMotelsContainer').innerHTML = topMotelsHtml;
+
+      // Recent Activity
+      const activity = SuperAdminService.getRecentActivity(10);
+      let activityHtml = '<table class="table table-compact"><thead><tr><th>Action</th><th>Details</th><th>Date</th></tr></thead><tbody>';
+      
+      if (activity.length === 0) {
+        activityHtml += '<tr><td colspan="3" style="text-align: center; padding: 1rem;">No activity yet</td></tr>';
+      } else {
+        activity.forEach(log => {
+          activityHtml += `
+            <tr>
+              <td><span class="badge badge-primary">${log.action}</span></td>
+              <td>${JSON.stringify(log.details).substring(0, 50)}...</td>
+              <td>${UI.formatDate(log.timestamp, 'datetime')}</td>
+            </tr>
+          `;
+        });
+      }
+      activityHtml += '</tbody></table>';
+      document.getElementById('activityContainer').innerHTML = activityHtml;
+    });
+  </script>
+</body>
+</html>

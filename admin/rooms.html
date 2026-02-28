@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rooms Management - Admin</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+  <link rel="stylesheet" href="/assets/css/theme.css">
+  <link rel="stylesheet" href="/assets/css/layout.css">
+  <link rel="stylesheet" href="/assets/css/components.css">
+</head>
+<body>
+  <div class="topbar">
+    <div class="topbar-left">
+      <button class="topbar-menu-toggle"><i class="bi bi-list"></i></button>
+      <div class="topbar-brand">
+        <img src="/assets/img/logo.svg" alt="Logo">
+        <span>Rooms</span>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="topbar-user">
+        <div class="topbar-user-avatar">A</div>
+        <div class="topbar-user-info">
+          <div class="user-name">Admin</div>
+          <div class="user-role">Admin</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sidebar-overlay"></div>
+  <div class="sidebar"></div>
+
+  <div class="layout-wrapper">
+    <div class="main-content">
+      <div class="page-wrapper">
+        <div class="page-header">
+          <h1>Room Management</h1>
+          <p>Manage rooms, types, and occupancy status</p>
+        </div>
+
+        <!-- Room Types Section -->
+        <div class="section">
+          <div class="section-header">
+            <h3 class="section-title">Room Types</h3>
+            <button class="btn btn-sm btn-primary" onclick="openRoomTypeModal()">
+              <i class="bi bi-plus"></i> Add Type
+            </button>
+          </div>
+
+          <div id="roomTypesTableContainer"></div>
+        </div>
+
+        <!-- Room List Section -->
+        <div class="section">
+          <div class="section-header">
+            <h3 class="section-title">Rooms</h3>
+            <div style="display: flex; gap: 0.5rem;">
+              <input type="text" id="searchRooms" placeholder="Search..." class="search-box" onkeyup="filterRooms()">
+              <button class="btn btn-sm btn-primary" onclick="openRoomModal()">
+                <i class="bi bi-plus"></i> Add Room
+              </button>
+            </div>
+          </div>
+
+          <div id="roomsTableContainer"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Room Type Modal -->
+  <div id="roomTypeModal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="roomTypeModalTitle">Add Room Type</h2>
+        <button class="modal-close" onclick="closeRoomTypeModal()"><i class="bi bi-x"></i></button>
+      </div>
+      <div class="modal-body">
+        <form id="roomTypeForm">
+          <div class="form-group">
+            <label for="rtName">Type Name *</label>
+            <input type="text" id="rtName" name="name" required>
+          </div>
+
+          <div class="form-group">
+            <label for="rtDescription">Description</label>
+            <textarea id="rtDescription" name="description" rows="2"></textarea>
+          </div>
+
+          <div class="form-group">
+            <label for="rtBaseRate">Base Rate *</label>
+            <input type="number" id="rtBaseRate" name="baseRate" step="0.01" min="0" required>
+          </div>
+
+          <div class="form-group">
+            <label for="rtCapacity">Capacity (Guests) *</label>
+            <input type="number" id="rtCapacity" name="capacity" min="1" required>
+          </div>
+
+          <div class="form-group">
+            <label for="rtAmenities">Amenities</label>
+            <input type="text" id="rtAmenities" name="amenities" placeholder="Comma-separated, e.g., WiFi, AC, TV">
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" onclick="closeRoomTypeModal()">Cancel</button>
+        <button class="btn btn-primary" onclick="saveRoomType()">Save Type</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Room Modal -->
+  <div id="roomModal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="roomModalTitle">Add Room</h2>
+        <button class="modal-close" onclick="closeRoomModal()"><i class="bi bi-x"></i></button>
+      </div>
+      <div class="modal-body">
+        <form id="roomForm">
+          <div class="form-group">
+            <label for="roomNumber">Room Number *</label>
+            <input type="text" id="roomNumber" name="roomNumber" required>
+          </div>
+
+          <div class="form-group">
+            <label for="roomType">Room Type *</label>
+            <select id="roomType" name="type" required></select>
+          </div>
+
+          <div class="form-group">
+            <label for="roomFloor">Floor</label>
+            <input type="number" id="roomFloor" name="floor" min="1">
+          </div>
+
+          <div class="form-group">
+            <label for="roomRate">Rate (Leave empty for type default)</label>
+            <input type="number" id="roomRate" name="rate" step="0.01" min="0">
+          </div>
+
+          <div class="form-group">
+            <label for="roomStatus">Status *</label>
+            <select id="roomStatus" name="status" required>
+              <option value="Available">Available</option>
+              <option value="Occupied">Occupied</option>
+              <option value="Cleaning">Cleaning</option>
+              <option value="Maintenance">Maintenance</option>
+              <option value="Reserved">Reserved</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="roomNotes">Notes</label>
+            <textarea id="roomNotes" name="notes" rows="2"></textarea>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" onclick="closeRoomModal()">Cancel</button>
+        <button class="btn btn-primary" onclick="saveRoom()">Save Room</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/assets/js/store.js"></script>
+  <script src="/assets/js/auth.js"></script>
+  <script src="/assets/js/app.js"></script>
+  <script src="/assets/js/ui.js"></script>
+  <script src="/assets/js/admin.js"></script>
+  <script>
+    const currentUser = auth.getCurrentUser();
+    const currentShopId = currentUser.shopId;
+    let editingRoomTypeId = null;
+    let editingRoomId = null;
+
+    document.addEventListener('DOMContentLoaded', function() {
+      auth.requireRole('ADMIN');
+      
+      UI.setupModalClose('roomTypeModal');
+      UI.setupModalClose('roomModal');
+
+      loadRoomTypes();
+      loadRooms();
+    });
+
+    // ===== ROOM TYPES =====
+
+    function loadRoomTypes() {
+      const types = store.getRoomTypes(currentShopId);
+      const shop = store.getShop(currentShopId);
+      
+      let html = '<table class="table">';
+      html += `<thead><tr>
+        <th>Type</th>
+        <th>Capacity</th>
+        <th>Base Rate</th>
+        <th>Amenities</th>
+        <th>Actions</th>
+      </tr></thead><tbody>`;
+
+      types.forEach(type => {
+        html += `<tr>
+          <td><strong>${type.name}</strong>${type.description ? `<br><small>${type.description}</small>` : ''}</td>
+          <td>${type.capacity} guests</td>
+          <td>${UI.formatCurrency(type.baseRate, shop.currency)}</td>
+          <td>${type.amenities || '-'}</td>
+          <td>
+            <button class="btn btn-xs btn-secondary" onclick="editRoomType('${type.id}')"><i class="bi bi-pencil"></i></button>
+            <button class="btn btn-xs btn-danger" onclick="deleteRoomType('${type.id}')"><i class="bi bi-trash"></i></button>
+          </td>
+        </tr>`;
+      });
+
+      html += '</tbody></table>';
+      document.getElementById('roomTypesTableContainer').innerHTML = html;
+    }
+
+    function openRoomTypeModal() {
+      editingRoomTypeId = null;
+      document.getElementById('roomTypeModalTitle').textContent = 'Add Room Type';
+      document.getElementById('roomTypeForm').reset();
+      UI.showModal('roomTypeModal', true);
+    }
+
+    function editRoomType(typeId) {
+      editingRoomTypeId = typeId;
+      const type = store.getRoomType(typeId);
+      
+      document.getElementById('roomTypeModalTitle').textContent = 'Edit Room Type';
+      document.getElementById('rtName').value = type.name;
+      document.getElementById('rtDescription').value = type.description || '';
+      document.getElementById('rtBaseRate').value = type.baseRate;
+      document.getElementById('rtCapacity').value = type.capacity;
+      document.getElementById('rtAmenities').value = type.amenities || '';
+      
+      UI.showModal('roomTypeModal', true);
+    }
+
+    function saveRoomType() {
+      const form = document.getElementById('roomTypeForm');
+      if (!form.checkValidity()) {
+        UI.showAlert('Please fill in all required fields', 'danger');
+        return;
+      }
+
+      const data = {
+        name: document.getElementById('rtName').value,
+        description: document.getElementById('rtDescription').value,
+        baseRate: parseFloat(document.getElementById('rtBaseRate').value),
+        capacity: parseInt(document.getElementById('rtCapacity').value),
+        amenities: document.getElementById('rtAmenities').value
+      };
+
+      if (editingRoomTypeId) {
+        store.updateRoomType(editingRoomTypeId, data);
+      } else {
+        store.createRoomType(currentShopId, data);
+      }
+
+      closeRoomTypeModal();
+      loadRoomTypes();
+      loadRooms();
+      UI.showAlert('Room type saved successfully', 'success');
+    }
+
+    function closeRoomTypeModal() {
+      UI.showModal('roomTypeModal', false);
+      editingRoomTypeId = null;
+    }
+
+    function deleteRoomType(typeId) {
+      if (confirm('Are you sure? Rooms of this type will be affected.')) {
+        const rooms = store.getRooms(currentShopId).filter(r => r.type === typeId);
+        if (rooms.length > 0) {
+          UI.showAlert(`Cannot delete. ${rooms.length} room(s) use this type.`, 'danger');
+          return;
+        }
+        store.deleteRoomType(typeId);
+        loadRoomTypes();
+        UI.showAlert('Room type deleted', 'success');
+      }
+    }
+
+    // ===== ROOMS =====
+
+    function loadRooms() {
+      const rooms = store.getRooms(currentShopId);
+      const shop = store.getShop(currentShopId);
+      
+      let html = '<table class="table">';
+      html += `<thead><tr>
+        <th>Room #</th>
+        <th>Type</th>
+        <th>Floor</th>
+        <th>Rate</th>
+        <th>Status</th>
+        <th>Actions</th>
+      </tr></thead><tbody>`;
+
+      rooms.forEach(room => {
+        const type = store.getRoomType(room.type);
+        const rate = room.rate || type.baseRate;
+        const statusBadge = `<span class="badge badge-${getStatusColor(room.status)}">${room.status}</span>`;
+        
+        html += `<tr>
+          <td><strong>${room.roomNumber}</strong></td>
+          <td>${type?.name || 'N/A'}</td>
+          <td>${room.floor || '-'}</td>
+          <td>${UI.formatCurrency(rate, shop.currency)}</td>
+          <td>${statusBadge}</td>
+          <td>
+            <button class="btn btn-xs btn-secondary" onclick="editRoom('${room.id}')"><i class="bi bi-pencil"></i></button>
+            <button class="btn btn-xs btn-warning" onclick="changeRoomStatus('${room.id}', 'Cleaning')">Clean</button>
+            <button class="btn btn-xs btn-danger" onclick="deleteRoom('${room.id}')"><i class="bi bi-trash"></i></button>
+          </td>
+        </tr>`;
+      });
+
+      html += '</tbody></table>';
+      document.getElementById('roomsTableContainer').innerHTML = html;
+    }
+
+    function filterRooms() {
+      const query = document.getElementById('searchRooms').value.toLowerCase();
+      const rooms = store.getRooms(currentShopId);
+      const filtered = rooms.filter(r => r.roomNumber.toLowerCase().includes(query));
+      
+      const shop = store.getShop(currentShopId);
+      let html = '<table class="table">';
+      html += `<thead><tr>
+        <th>Room #</th>
+        <th>Type</th>
+        <th>Floor</th>
+        <th>Rate</th>
+        <th>Status</th>
+        <th>Actions</th>
+      </tr></thead><tbody>`;
+
+      filtered.forEach(room => {
+        const type = store.getRoomType(room.type);
+        const rate = room.rate || type.baseRate;
+        const statusBadge = `<span class="badge badge-${getStatusColor(room.status)}">${room.status}</span>`;
+        
+        html += `<tr>
+          <td><strong>${room.roomNumber}</strong></td>
+          <td>${type?.name || 'N/A'}</td>
+          <td>${room.floor || '-'}</td>
+          <td>${UI.formatCurrency(rate, shop.currency)}</td>
+          <td>${statusBadge}</td>
+          <td>
+            <button class="btn btn-xs btn-secondary" onclick="editRoom('${room.id}')"><i class="bi bi-pencil"></i></button>
+            <button class="btn btn-xs btn-warning" onclick="changeRoomStatus('${room.id}', 'Cleaning')">Clean</button>
+            <button class="btn btn-xs btn-danger" onclick="deleteRoom('${room.id}')"><i class="bi bi-trash"></i></button>
+          </td>
+        </tr>`;
+      });
+
+      html += '</tbody></table>';
+      document.getElementById('roomsTableContainer').innerHTML = html;
+    }
+
+    function getStatusColor(status) {
+      const colors = {
+        'Available': 'success',
+        'Occupied': 'danger',
+        'Cleaning': 'warning',
+        'Maintenance': 'info',
+        'Reserved': 'primary'
+      };
+      return colors[status] || 'gray';
+    }
+
+    function openRoomModal() {
+      editingRoomId = null;
+      document.getElementById('roomModalTitle').textContent = 'Add Room';
+      document.getElementById('roomForm').reset();
+      loadRoomTypeSelect();
+      UI.showModal('roomModal', true);
+    }
+
+    function editRoom(roomId) {
+      editingRoomId = roomId;
+      const room = store.getRoom(roomId);
+      
+      document.getElementById('roomModalTitle').textContent = 'Edit Room';
+      document.getElementById('roomNumber').value = room.roomNumber;
+      document.getElementById('roomFloor').value = room.floor || '';
+      document.getElementById('roomRate').value = room.rate || '';
+      document.getElementById('roomStatus').value = room.status;
+      document.getElementById('roomNotes').value = room.notes || '';
+      
+      loadRoomTypeSelect();
+      document.getElementById('roomType').value = room.type;
+      
+      UI.showModal('roomModal', true);
+    }
+
+    function loadRoomTypeSelect() {
+      const types = store.getRoomTypes(currentShopId);
+      const select = document.getElementById('roomType');
+      select.innerHTML = '<option value="">-- Select Type --</option>';
+
+      types.forEach(type => {
+        const option = document.createElement('option');
+        option.value = type.id;
+        option.textContent = type.name;
+        select.appendChild(option);
+      });
+    }
+
+    function saveRoom() {
+      const form = document.getElementById('roomForm');
+      if (!form.checkValidity()) {
+        UI.showAlert('Please fill in all required fields', 'danger');
+        return;
+      }
+
+      const data = {
+        roomNumber: document.getElementById('roomNumber').value,
+        type: document.getElementById('roomType').value,
+        floor: document.getElementById('roomFloor').value ? parseInt(document.getElementById('roomFloor').value) : null,
+        rate: document.getElementById('roomRate').value ? parseFloat(document.getElementById('roomRate').value) : null,
+        status: document.getElementById('roomStatus').value,
+        notes: document.getElementById('roomNotes').value
+      };
+
+      if (editingRoomId) {
+        store.updateRoom(editingRoomId, data);
+      } else {
+        store.createRoom(currentShopId, data);
+      }
+
+      closeRoomModal();
+      loadRooms();
+      UI.showAlert('Room saved successfully', 'success');
+    }
+
+    function closeRoomModal() {
+      UI.showModal('roomModal', false);
+      editingRoomId = null;
+    }
+
+    function changeRoomStatus(roomId, status) {
+      store.updateRoom(roomId, { status });
+      loadRooms();
+      UI.showAlert(`Room status updated to ${status}`, 'success');
+    }
+
+    function deleteRoom(roomId) {
+      const room = store.getRoom(roomId);
+      const stay = store.getStays(currentShopId).find(s => s.roomId === roomId && s.status === 'Active');
+      
+      if (stay) {
+        UI.showAlert('Cannot delete. Room is currently occupied.', 'danger');
+        return;
+      }
+
+      if (confirm(`Delete Room ${room.roomNumber}?`)) {
+        store.deleteRoom(roomId);
+        loadRooms();
+        UI.showAlert('Room deleted', 'success');
+      }
+    }
+  </script>
+</body>
+</html>

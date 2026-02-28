@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cashier Dashboard - Restaurant</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+  <link rel="stylesheet" href="/assets/css/theme.css">
+  <link rel="stylesheet" href="/assets/css/layout.css">
+  <link rel="stylesheet" href="/assets/css/components.css">
+</head>
+<body>
+  <div class="topbar">
+    <div class="topbar-left">
+      <button class="topbar-menu-toggle"><i class="bi bi-list"></i></button>
+      <div class="topbar-brand">
+        <img src="/assets/img/logo.svg" alt="Logo">
+        <span>Cashier</span>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="topbar-user">
+        <div class="topbar-user-avatar">C</div>
+        <div class="topbar-user-info">
+          <div class="user-name">Cashier</div>
+          <div class="user-role">Restaurant Cashier</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sidebar-overlay"></div>
+  <div class="sidebar"></div>
+
+  <div class="layout-wrapper">
+    <div class="main-content">
+      <div class="page-wrapper">
+        <div class="page-header">
+          <h1>Restaurant Cashier Dashboard</h1>
+          <p id="shopInfo"></p>
+        </div>
+
+        <!-- Quick Actions -->
+        <div class="section">
+          <div class="section-header">
+            <h3 class="section-title">Quick Actions</h3>
+          </div>
+          <div class="grid grid-3">
+            <a href="/cashier-restaurant/orders.html" class="card card-action">
+              <div class="card-body" style="text-align: center;">
+                <div style="font-size: 2.5rem; margin-bottom: 0.5rem; color: var(--color-primary);">
+                  <i class="bi bi-cart-check"></i>
+                </div>
+                <h3 class="card-title">Create Order</h3>
+                <p>Process new order</p>
+              </div>
+            </a>
+
+            <a href="/cashier-restaurant/payments.html" class="card card-action">
+              <div class="card-body" style="text-align: center;">
+                <div style="font-size: 2.5rem; margin-bottom: 0.5rem; color: var(--color-secondary);">
+                  <i class="bi bi-credit-card"></i>
+                </div>
+                <h3 class="card-title">Order History</h3>
+                <p>View & manage orders</p>
+              </div>
+            </a>
+
+            <button onclick="refreshData()" class="card card-action" style="border: none; cursor: pointer;">
+              <div class="card-body" style="text-align: center;">
+                <div style="font-size: 2.5rem; margin-bottom: 0.5rem; color: var(--color-gray-600);">
+                  <i class="bi bi-arrow-clockwise"></i>
+                </div>
+                <h3 class="card-title">Refresh</h3>
+                <p>Update data</p>
+              </div>
+            </button>
+          </div>
+        </div>
+
+        <!-- KPI Cards -->
+        <div class="section">
+          <div class="section-header">
+            <h3 class="section-title">Today's Summary</h3>
+          </div>
+          <div class="grid grid-4">
+            <div class="card card-stat">
+              <div class="card-body">
+                <div class="stat-value" id="TotalOrders">0</div>
+                <div class="stat-label">Total Orders</div>
+              </div>
+            </div>
+
+            <div class="card card-stat">
+              <div class="card-body">
+                <div class="stat-value" id="CompletedOrders">0</div>
+                <div class="stat-label">Completed Orders</div>
+              </div>
+            </div>
+
+            <div class="card card-stat">
+              <div class="card-body">
+                <div class="stat-value" id="TodayRevenue">KES 0</div>
+                <div class="stat-label">Today's Revenue</div>
+              </div>
+            </div>
+
+            <div class="card card-stat">
+              <div class="card-body">
+                <div class="stat-value" id="AvgOrderValue">KES 0</div>
+                <div class="stat-label">Avg Order Value</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Orders by Payment Method -->
+        <div class="grid grid-2">
+          <div class="section">
+            <div class="section-header">
+              <h3 class="section-title">Payment Methods Today</h3>
+            </div>
+            <div id="paymentMethodsContainer"></div>
+          </div>
+
+          <!-- Recent Orders -->
+          <div class="section">
+            <div class="section-header">
+              <h3 class="section-title">Recent Orders</h3>
+            </div>
+            <div id="recentOrdersContainer"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/assets/js/store.js"></script>
+  <script src="/assets/js/auth.js"></script>
+  <script src="/assets/js/app.js"></script>
+  <script src="/assets/js/ui.js"></script>
+  <script src="/assets/js/restaurant.js"></script>
+  <script>
+    const currentUser = auth.getCurrentUser();
+    const currentShopId = currentUser.shopId;
+
+    document.addEventListener('DOMContentLoaded', function() {
+      auth.requireRole('RESTAURANT_CASHIER');
+      
+      UI.initializeTopbar(currentUser);
+      UI.renderSidebar(currentUser.role);
+
+      const shop = store.getShop(currentShopId);
+      document.getElementById('shopInfo').textContent = `${shop.name} • ${shop.location}`;
+
+      loadDashboard();
+    });
+
+    function loadDashboard() {
+      const shop = store.getShop(currentShopId);
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+
+      // Get today's orders
+      const allOrders = store.getOrders(currentShopId);
+      const todayOrders = allOrders.filter(o => {
+        const orderDate = new Date(o.createdAt);
+        orderDate.setHours(0, 0, 0, 0);
+        return orderDate.getTime() === today.getTime();
+      });
+
+      const completedOrders = todayOrders.filter(o => o.paymentStatus === 'Paid');
+      
+      // Calculate revenue
+      const payments = store.getPayments(currentShopId);
+      const todayPayments = payments.filter(p => {
+        const payDate = new Date(p.createdAt);
+        payDate.setHours(0, 0, 0, 0);
+        return payDate.getTime() === today.getTime();
+      });
+      const todayRevenue = todayPayments.reduce((sum, p) => sum + p.amount, 0);
+      const avgOrderValue = completedOrders.length > 0 ? Math.round(todayRevenue / completedOrders.length) : 0;
+
+      document.getElementById('TotalOrders').textContent = todayOrders.length;
+      document.getElementById('CompletedOrders').textContent = completedOrders.length;
+      document.getElementById('TodayRevenue').textContent = UI.formatCurrency(todayRevenue, shop.currency);
+      document.getElementById('AvgOrderValue').textContent = UI.formatCurrency(avgOrderValue, shop.currency);
+
+      loadPaymentMethods();
+      loadRecentOrders();
+    }
+
+    function loadPaymentMethods() {
+      const shop = store.getShop(currentShopId);
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+
+      const payments = store.getPayments(currentShopId).filter(p => {
+        const payDate = new Date(p.createdAt);
+        payDate.setHours(0, 0, 0, 0);
+        return payDate.getTime() === today.getTime();
+      });
+
+      const methods = {};
+      payments.forEach(p => {
+        if (!methods[p.method]) {
+          methods[p.method] = { count: 0, total: 0 };
+        }
+        methods[p.method].count++;
+        methods[p.method].total += p.amount;
+      });
+
+      let html = '';
+      if (Object.keys(methods).length === 0) {
+        html = '<div class="alert alert-info">No payments recorded yet</div>';
+      } else {
+        html = '<table class="table">';
+        Object.keys(methods).forEach(method => {
+          const data = methods[method];
+          html += `
+            <tr>
+              <td>${method}</td>
+              <td style="text-align: right;">${data.count} orders</td>
+              <td style="text-align: right; font-weight: 600;">${UI.formatCurrency(data.total, shop.currency)}</td>
+            </tr>
+          `;
+        });
+        html += '</table>';
+      }
+
+      document.getElementById('paymentMethodsContainer').innerHTML = html;
+    }
+
+    function loadRecentOrders() {
+      const shop = store.getShop(currentShopId);
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+
+      const orders = store.getOrders(currentShopId)
+        .filter(o => {
+          const orderDate = new Date(o.createdAt);
+          orderDate.setHours(0, 0, 0, 0);
+          return orderDate.getTime() === today.getTime();
+        })
+        .reverse()
+        .slice(0, 10);
+
+      let html = '';
+      if (orders.length === 0) {
+        html = '<div class="alert alert-info">No orders today</div>';
+      } else {
+        html = '<div style="max-height: 400px; overflow-y: auto;">';
+        orders.forEach(order => {
+          const statusBadge = order.paymentStatus === 'Paid' 
+            ? '<span class="badge badge-success">Paid</span>'
+            : '<span class="badge badge-warning">Pending</span>';
+
+          html += `
+            <div class="card" style="margin-bottom: 0.75rem;">
+              <div class="card-body">
+                <div style="display: flex; justify-content: space-between; align-items: start;">
+                  <div>
+                    <h4 style="margin: 0 0 0.25rem 0;">Order #${order.orderNumber}</h4>
+                    <p style="margin: 0.25rem 0; font-size: 0.85rem;">
+                      ${order.items.length} items
+                    </p>
+                    <p style="margin: 0.25rem 0; font-size: 0.75rem; color: var(--color-gray-600);">
+                      ${UI.formatDate(order.createdAt)}
+                    </p>
+                  </div>
+                  <div style="text-align: right;">
+                    <div style="font-weight: 600; margin-bottom: 0.5rem;">${UI.formatCurrency(order.total, shop.currency)}</div>
+                    ${statusBadge}
+                  </div>
+                </div>
+              </div>
+            </div>
+          `;
+        });
+        html += '</div>';
+      }
+
+      document.getElementById('recentOrdersContainer').innerHTML = html;
+    }
+
+    function refreshData() {
+      loadDashboard();
+      UI.showAlert('Dashboard refreshed', 'success');
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Staff Users - Admin</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+  <link rel="stylesheet" href="/assets/css/theme.css">
+  <link rel="stylesheet" href="/assets/css/layout.css">
+  <link rel="stylesheet" href="/assets/css/components.css">
+</head>
+<body>
+  <div class="topbar">
+    <div class="topbar-left">
+      <button class="topbar-menu-toggle"><i class="bi bi-list"></i></button>
+      <div class="topbar-brand">
+        <img src="/assets/img/logo.svg" alt="Logo">
+        <span>Staff</span>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="topbar-user">
+        <div class="topbar-user-avatar">A</div>
+        <div class="topbar-user-info">
+          <div class="user-name">Admin</div>
+          <div class="user-role">Admin</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sidebar-overlay"></div>
+  <div class="sidebar"></div>
+
+  <div class="layout-wrapper">
+    <div class="main-content">
+      <div class="page-wrapper">
+        <div class="page-header">
+          <h1>Staff Management</h1>
+          <p>Manage hotel staff users and access</p>
+        </div>
+
+        <div class="section">
+          <div class="section-header">
+            <h3 class="section-title">Staff Users</h3>
+            <div style="display: flex; gap: 0.5rem;">
+              <input type="text" id="searchUsers" placeholder="Search staff..." class="search-box" onkeyup="filterUsers()">
+              <button class="btn btn-sm btn-primary" onclick="openUserModal()">
+                <i class="bi bi-plus"></i> Add Staff
+              </button>
+            </div>
+          </div>
+
+          <div id="usersTableContainer"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- User Modal -->
+  <div id="userModal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="userModalTitle">Add Staff User</h2>
+        <button class="modal-close" onclick="closeUserModal()"><i class="bi bi-x"></i></button>
+      </div>
+      <div class="modal-body">
+        <form id="userForm">
+          <div class="form-group">
+            <label for="userName">Staff Name *</label>
+            <input type="text" id="userName" name="name" required>
+          </div>
+
+          <div class="form-group">
+            <label for="userPin">PIN (4 digits) *</label>
+            <input type="text" id="userPin" name="pin" maxlength="4" placeholder="0000" required>
+          </div>
+
+          <div class="form-group">
+            <label for="userRole">Role *</label>
+            <select id="userRole" name="role" required>
+              <option value="">-- Select Role --</option>
+              <option value="MOTEL_CASHIER">Motel Cashier</option>
+              <option value="RESTAURANT_CASHIER">Restaurant Cashier</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="userEmail">Email</label>
+            <input type="email" id="userEmail" name="email">
+          </div>
+
+          <div class="form-group">
+            <label for="userPhone">Phone</label>
+            <input type="tel" id="userPhone" name="phone">
+          </div>
+
+          <div class="form-group">
+            <label for="userStatus">
+              <input type="checkbox" id="userStatus" name="enabled" checked>
+              Active/Enabled
+            </label>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" onclick="closeUserModal()">Cancel</button>
+        <button class="btn btn-primary" onclick="saveUser()">Save User</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PIN Reset Modal -->
+  <div id="pinResetModal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>Reset PIN</h2>
+        <button class="modal-close" onclick="closePinModal()"><i class="bi bi-x"></i></button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="newPin">New PIN (4 digits) *</label>
+          <input type="text" id="newPin" maxlength="4" placeholder="0000" required>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" onclick="closePinModal()">Cancel</button>
+        <button class="btn btn-primary" onclick="confirmPinReset()">Reset PIN</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/assets/js/store.js"></script>
+  <script src="/assets/js/auth.js"></script>
+  <script src="/assets/js/app.js"></script>
+  <script src="/assets/js/ui.js"></script>
+  <script src="/assets/js/admin.js"></script>
+  <script>
+    const currentUser = auth.getCurrentUser();
+    const currentShopId = currentUser.shopId;
+    let editingUserId = null;
+    let pinResetUserId = null;
+
+    document.addEventListener('DOMContentLoaded', function() {
+      auth.requireRole('ADMIN');
+      
+      UI.setupModalClose('userModal');
+      UI.setupModalClose('pinResetModal');
+
+      loadUsers();
+    });
+
+    function loadUsers() {
+      const users = store.getUsers(currentShopId)
+        .filter(u => u.role !== 'ADMIN' && u.role !== 'SUPER_ADMIN')
+        .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+      
+      let html = '<table class="table">';
+      html += `<thead><tr>
+        <th>Name</th>
+        <th>Role</th>
+        <th>Status</th>
+        <th>Email</th>
+        <th>Phone</th>
+        <th>Actions</th>
+      </tr></thead><tbody>`;
+
+      if (users.length === 0) {
+        html += `<tr><td colspan="6" style="text-align: center; padding: 2rem;">No staff users</td></tr>`;
+      } else {
+        users.forEach(user => {
+          const roleBadge = {
+            'MOTEL_CASHIER': '<span class="badge badge-primary">Motel Cashier</span>',
+            'RESTAURANT_CASHIER': '<span class="badge badge-secondary">Restaurant Cashier</span>'
+          }[user.role] || user.role;
+
+          const statusBadge = user.enabled
+            ? '<span class="badge badge-success">Active</span>'
+            : '<span class="badge badge-danger">Disabled</span>';
+
+          html += `<tr>
+            <td><strong>${user.name}</strong></td>
+            <td>${roleBadge}</td>
+            <td>${statusBadge}</td>
+            <td>${user.email || '-'}</td>
+            <td>${user.phone || '-'}</td>
+            <td>
+              <button class="btn btn-xs btn-secondary" onclick="editUser('${user.id}')"><i class="bi bi-pencil"></i></button>
+              <button class="btn btn-xs btn-warning" onclick="openPinReset('${user.id}')">Reset PIN</button>
+              <button class="btn btn-xs ${user.enabled ? 'btn-danger' : 'btn-success'}" onclick="toggleUserStatus('${user.id}', ${!user.enabled})">
+                ${user.enabled ? 'Disable' : 'Enable'}
+              </button>
+            </td>
+          </tr>`;
+        });
+      }
+
+      html += '</tbody></table>';
+      document.getElementById('usersTableContainer').innerHTML = html;
+    }
+
+    function filterUsers() {
+      const query = document.getElementById('searchUsers').value.toLowerCase();
+      const users = store.getUsers(currentShopId)
+        .filter(u => 
+          (u.role !== 'ADMIN' && u.role !== 'SUPER_ADMIN') &&
+          (u.name.toLowerCase().includes(query) || 
+           (u.email && u.email.toLowerCase().includes(query)))
+        );
+
+      let html = '<table class="table">';
+      html += `<thead><tr>
+        <th>Name</th>
+        <th>Role</th>
+        <th>Status</th>
+        <th>Email</th>
+        <th>Phone</th>
+        <th>Actions</th>
+      </tr></thead><tbody>`;
+
+      if (users.length === 0) {
+        html += `<tr><td colspan="6" style="text-align: center; padding: 2rem;">No users found</td></tr>`;
+      } else {
+        users.forEach(user => {
+          const roleBadge = {
+            'MOTEL_CASHIER': '<span class="badge badge-primary">Motel Cashier</span>',
+            'RESTAURANT_CASHIER': '<span class="badge badge-secondary">Restaurant Cashier</span>'
+          }[user.role] || user.role;
+
+          const statusBadge = user.enabled
+            ? '<span class="badge badge-success">Active</span>'
+            : '<span class="badge badge-danger">Disabled</span>';
+
+          html += `<tr>
+            <td><strong>${user.name}</strong></td>
+            <td>${roleBadge}</td>
+            <td>${statusBadge}</td>
+            <td>${user.email || '-'}</td>
+            <td>${user.phone || '-'}</td>
+            <td>
+              <button class="btn btn-xs btn-secondary" onclick="editUser('${user.id}')"><i class="bi bi-pencil"></i></button>
+              <button class="btn btn-xs btn-warning" onclick="openPinReset('${user.id}')">Reset PIN</button>
+              <button class="btn btn-xs ${user.enabled ? 'btn-danger' : 'btn-success'}" onclick="toggleUserStatus('${user.id}', ${!user.enabled})">
+                ${user.enabled ? 'Disable' : 'Enable'}
+              </button>
+            </td>
+          </tr>`;
+        });
+      }
+
+      html += '</tbody></table>';
+      document.getElementById('usersTableContainer').innerHTML = html;
+    }
+
+    function openUserModal() {
+      editingUserId = null;
+      document.getElementById('userModalTitle').textContent = 'Add Staff User';
+      document.getElementById('userForm').reset();
+      document.getElementById('userStatus').checked = true;
+      UI.showModal('userModal', true);
+    }
+
+    function editUser(userId) {
+      editingUserId = userId;
+      const user = store.getUser(userId);
+      
+      document.getElementById('userModalTitle').textContent = 'Edit Staff User';
+      document.getElementById('userName').value = user.name;
+      document.getElementById('userPin').value = user.pin;
+      document.getElementById('userRole').value = user.role;
+      document.getElementById('userEmail').value = user.email || '';
+      document.getElementById('userPhone').value = user.phone || '';
+      document.getElementById('userStatus').checked = user.enabled;
+      
+      UI.showModal('userModal', true);
+    }
+
+    function saveUser() {
+      const form = document.getElementById('userForm');
+      if (!form.checkValidity()) {
+        UI.showAlert('Please fill in all required fields', 'danger');
+        return;
+      }
+
+      const pin = document.getElementById('userPin').value;
+      if (!/^\d{4}$/.test(pin)) {
+        UI.showAlert('PIN must be exactly 4 digits', 'danger');
+        return;
+      }
+
+      const data = {
+        name: document.getElementById('userName').value,
+        pin,
+        role: document.getElementById('userRole').value,
+        email: document.getElementById('userEmail').value,
+        phone: document.getElementById('userPhone').value,
+        enabled: document.getElementById('userStatus').checked
+      };
+
+      if (editingUserId) {
+        store.updateUser(editingUserId, data);
+      } else {
+        store.createUser(currentShopId, data);
+      }
+
+      closeUserModal();
+      loadUsers();
+      UI.showAlert('User saved successfully', 'success');
+    }
+
+    function closeUserModal() {
+      UI.showModal('userModal', false);
+      editingUserId = null;
+    }
+
+    function openPinReset(userId) {
+      pinResetUserId = userId;
+      document.getElementById('newPin').value = '';
+      UI.showModal('pinResetModal', true);
+    }
+
+    function confirmPinReset() {
+      const pin = document.getElementById('newPin').value;
+      if (!/^\d{4}$/.test(pin)) {
+        UI.showAlert('PIN must be exactly 4 digits', 'danger');
+        return;
+      }
+
+      store.updateUser(pinResetUserId, { pin });
+      closePinModal();
+      loadUsers();
+      UI.showAlert('PIN reset successfully', 'success');
+    }
+
+    function closePinModal() {
+      UI.showModal('pinResetModal', false);
+      pinResetUserId = null;
+    }
+
+    function toggleUserStatus(userId, enabled) {
+      store.updateUser(userId, { enabled });
+      loadUsers();
+      UI.showAlert(enabled ? 'User enabled' : 'User disabled', 'success');
+    }
+  </script>
+</body>
+</html>

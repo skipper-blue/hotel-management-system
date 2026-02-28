@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Check-In - Hotel Management</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+  <link rel="stylesheet" href="/assets/css/theme.css">
+  <link rel="stylesheet" href="/assets/css/layout.css">
+  <link rel="stylesheet" href="/assets/css/components.css">
+</head>
+<body>
+  <div class="topbar">
+    <div class="topbar-left">
+      <button class="topbar-menu-toggle"><i class="bi bi-list"></i></button>
+      <div class="topbar-brand">
+        <img src="/assets/img/logo.svg" alt="Logo">
+        <span>Cashier - Check-In</span>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="topbar-user">
+        <div class="topbar-user-avatar">C</div>
+        <div class="topbar-user-info">
+          <div class="user-name">Cashier</div>
+          <div class="user-role">Motel Cashier</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sidebar-overlay"></div>
+  <div class="sidebar"></div>
+
+  <div class="layout-wrapper">
+    <div class="main-content">
+      <div class="page-wrapper">
+        <div class="page-header">
+          <h1>Guest Check-In</h1>
+          <p>Register new guests and assign rooms</p>
+        </div>
+
+        <div class="grid grid-2">
+          <!-- Check-In Form -->
+          <div class="section">
+            <div class="section-header">
+              <h3 class="section-title">Check-In Details</h3>
+            </div>
+
+            <form id="checkinForm">
+              <div class="form-group">
+                <label for="guestSelect">Select Guest or Create New</label>
+                <select id="guestSelect" name="guestId" onchange="updateGuestInfo()">
+                  <option value="">-- New Guest --</option>
+                </select>
+              </div>
+
+              <div id="guestFields" style="display: none;">
+                <div class="form-group">
+                  <label for="guestName">Guest Name</label>
+                  <input type="text" id="guestName" name="guestName" readonly>
+                </div>
+                <div class="form-group">
+                  <label for="guestPhone">Phone</label>
+                  <input type="tel" id="guestPhone" name="guestPhone" readonly>
+                </div>
+              </div>
+
+              <div id="newGuestFields">
+                <div class="form-group">
+                  <label for="newGuestName">Guest Name *</label>
+                  <input type="text" id="newGuestName" name="newGuestName" required>
+                </div>
+                <div class="form-group">
+                  <label for="newGuestPhone">Phone Number</label>
+                  <input type="tel" id="newGuestPhone" name="newGuestPhone">
+                </div>
+                <div class="form-group">
+                  <label for="newGuestIdType">ID Type</label>
+                  <select id="newGuestIdType" name="newGuestIdType">
+                    <option value="">None</option>
+                    <option value="Passport">Passport</option>
+                    <option value="ID Card">ID Card</option>
+                    <option value="Driving License">Driving License</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="newGuestIdNumber">ID Number</label>
+                  <input type="text" id="newGuestIdNumber" name="newGuestIdNumber">
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="roomSelect">Select Room *</label>
+                <select id="roomSelect" name="roomId" required>
+                  <option value="">-- Available Rooms --</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="checkInDate">Check-In Date & Time *</label>
+                <input type="datetime-local" id="checkInDate" name="checkInDate" required>
+              </div>
+
+              <div class="form-group">
+                <label for="nights">Expected Nights</label>
+                <input type="number" id="nights" name="nights" value="1" min="1">
+              </div>
+
+              <button type="submit" class="btn btn-primary btn-block">
+                <i class="bi bi-check-circle"></i> Complete Check-In
+              </button>
+            </form>
+          </div>
+
+          <!-- Summary -->
+          <div class="section">
+            <div class="section-header">
+              <h3 class="section-title">Check-In Summary</h3>
+            </div>
+
+            <div id="summaryContainer"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Success Modal -->
+  <div id="successModal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>Check-In Successful</h2>
+        <button class="modal-close" onclick="closeModal()"><i class="bi bi-x"></i></button>
+      </div>
+      <div class="modal-body">
+        <div style="text-align: center; padding: 2rem;">
+          <div style="font-size: 4rem; margin-bottom: 1rem;">✓</div>
+          <h3 id="successMessage">Guest checked in successfully</h3>
+          <p id="successDetails"></p>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" onclick="resetForm()">Check-In Another Guest</button>
+        <button class="btn btn-ghost" onclick="goToDashboard()">Back to Dashboard</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/assets/js/store.js"></script>
+  <script src="/assets/js/auth.js"></script>
+  <script src="/assets/js/app.js"></script>
+  <script src="/assets/js/ui.js"></script>
+  <script src="/assets/js/motel.js"></script>
+  <script>
+    const currentShopId = auth.getCurrentUser().shopId;
+    let selectedRoom = null;
+
+    document.addEventListener('DOMContentLoaded', function() {
+      auth.requireRole('MOTEL_CASHIER');
+      UI.initializeTopbar();
+      UI.renderSidebar(auth.getCurrentUser().role);
+      UI.setupModalClose('successModal');
+
+      // Set default date/time to now
+      const now = new Date();
+      const year = now.getFullYear();
+      const month = String(now.getMonth() + 1).padStart(2, '0');
+      const day = String(now.getDate()).padStart(2, '0');
+      const hours = String(now.getHours()).padStart(2, '0');
+      const minutes = String(now.getMinutes()).padStart(2, '0');
+      
+      document.getElementById('checkInDate').value = `${year}-${month}-${day}T${hours}:${minutes}`;
+
+      loadGuests();
+      loadAvailableRooms();
+      updateSummary();
+
+      // pre-select room if provided via query string
+      const params = new URLSearchParams(window.location.search);
+      const preRoom = params.get('roomId');
+      if (preRoom) {
+        document.getElementById('roomSelect').value = preRoom;
+      }
+
+      // Form submission
+      document.getElementById('checkinForm').addEventListener('submit', handleCheckIn);
+
+      // Update summary when form changes
+      ['guestSelect', 'roomSelect', 'nights', 'newGuestName'].forEach(id => {
+        document.getElementById(id).addEventListener('change', updateSummary);
+      });
+    });
+
+    function loadGuests() {
+      const guests = store.getGuests(currentShopId);
+      const select = document.getElementById('guestSelect');
+      select.innerHTML = '<option value="">-- New Guest --</option>';
+
+      guests.forEach(guest => {
+        const option = document.createElement('option');
+        option.value = guest.id;
+        option.textContent = guest.name + ' (' + guest.phone + ')';
+        select.appendChild(option);
+      });
+    }
+
+    function loadAvailableRooms() {
+      const rooms = MotelService.getAvailableRooms(currentShopId);
+      const select = document.getElementById('roomSelect');
+      select.innerHTML = '<option value="">-- Select Room --</option>';
+
+      rooms.forEach(room => {
+        const roomType = store.getRoomType(room.type);
+        const option = document.createElement('option');
+        option.value = room.id;
+        option.textContent = `Room ${room.roomNumber} - ${roomType?.name || 'N/A'}`;
+        select.appendChild(option);
+      });
+    }
+
+    function updateGuestInfo() {
+      const guestId = document.getElementById('guestSelect').value;
+      const guestFields = document.getElementById('guestFields');
+      const newGuestFields = document.getElementById('newGuestFields');
+
+      if (guestId) {
+        const guest = store.getGuest(guestId);
+        document.getElementById('guestName').value = guest.name;
+        document.getElementById('guestPhone').value = guest.phone;
+        guestFields.style.display = 'block';
+        newGuestFields.style.display = 'none';
+      } else {
+        guestFields.style.display = 'none';
+        newGuestFields.style.display = 'block';
+      }
+      updateSummary();
+    }
+
+    function updateSummary() {
+      let html = '<div class="form-group">';
+      
+      const guestId = document.getElementById('guestSelect').value;
+      let guestName = '';
+
+      if (guestId) {
+        const guest = store.getGuest(guestId);
+        guestName = guest.name;
+      } else {
+        guestName = document.getElementById('newGuestName').value || 'New Guest';
+      }
+
+      const roomId = document.getElementById('roomSelect').value;
+      const room = store.getRoom(roomId);
+      const roomType = room ? store.getRoomType(room.type) : null;
+      const rate = room && roomType ? (room.rate || roomType.baseRate) : 0;
+      const nights = parseInt(document.getElementById('nights').value) || 1;
+      const shop = store.getShop(currentShopId);
+
+      const subtotal = rate * nights;
+      const vat = shop.vat ? Math.round(subtotal * (shop.vat / 100)) : 0;
+      const total = subtotal + vat;
+
+      html += `<p><strong>Guest:</strong> ${guestName}</p>`;
+      html += `<p><strong>Room:</strong> ${room ? 'Room ' + room.roomNumber : 'Not selected'}</p>`;
+      html += `<p><strong>Room Type:</strong> ${roomType?.name || 'N/A'}</p>`;
+      html += `<p><strong>Check-In:</strong> ${document.getElementById('checkInDate').value || 'Not set'}</p>`;
+      html += `<hr>`;
+      html += `<p><strong>Rate/Night:</strong> ${UI.formatCurrency(rate, shop.currency)}</p>`;
+      html += `<p><strong>Nights:</strong> ${nights}</p>`;
+      html += `<p><strong>Subtotal:</strong> ${UI.formatCurrency(subtotal, shop.currency)}</p>`;
+      if (shop.vat) {
+        html += `<p><strong>VAT (${shop.vat}%):</strong> ${UI.formatCurrency(vat, shop.currency)}</p>`;
+      }
+      html += `<p style="border-top: 2px solid var(--color-gray-200); padding-top: 1rem; margin-bottom: 0;"><strong>Total:</strong> <span style="font-size: 1.5rem; color: var(--color-primary);">${UI.formatCurrency(total, shop.currency)}</span></p>`;
+      html += '</div>';
+
+      document.getElementById('summaryContainer').innerHTML = html;
+    }
+
+    function handleCheckIn(e) {
+      e.preventDefault();
+
+      const guestId = document.getElementById('guestSelect').value;
+      let guest = null;
+
+      if (guestId) {
+        guest = store.getGuest(guestId);
+      } else {
+        // Create new guest
+        guest = store.createGuest({
+          shopId: currentShopId,
+          name: document.getElementById('newGuestName').value,
+          phone: document.getElementById('newGuestPhone').value,
+          idType: document.getElementById('newGuestIdType').value,
+          idNumber: document.getElementById('newGuestIdNumber').value,
+          email: ''
+        });
+      }
+
+      const roomId = document.getElementById('roomSelect').value;
+      if (!roomId) {
+        UI.showAlert('Please select a room', 'danger');
+        return;
+      }
+
+      const checkInTime = document.getElementById('checkInDate').value;
+      
+      const result = MotelService.checkIn(currentShopId, guest.id, roomId, checkInTime);
+      
+      if (result.success) {
+        document.getElementById('successMessage').textContent = `Welcome, ${guest.name}!`;
+        document.getElementById('successDetails').innerHTML = `
+          <strong>Room:</strong> ${result.room.roomNumber}<br>
+          <strong>Amount Due:</strong> ${UI.formatCurrency(result.stay.total, store.getShop(currentShopId).currency)}
+        `;
+        UI.showModal('successModal', true);
+      } else {
+        UI.showAlert(result.message || 'Check-in failed', 'danger');
+      }
+    }
+
+    function resetForm() {
+      document.getElementById('checkinForm').reset();
+      document.getElementById('guestSelect').value = '';
+      updateGuestInfo();
+      updateSummary();
+      UI.showModal('successModal', false);
+      
+      const now = new Date();
+      const year = now.getFullYear();
+      const month = String(now.getMonth() + 1).padStart(2, '0');
+      const day = String(now.getDate()).padStart(2, '0');
+      const hours = String(now.getHours()).padStart(2, '0');
+      const minutes = String(now.getMinutes()).padStart(2, '0');
+      document.getElementById('checkInDate').value = `${year}-${month}-${day}T${hours}:${minutes}`;
+    }
+
+    function closeModal() {
+      UI.showModal('successModal', false);
+    }
+
+    function goToDashboard() {
+      window.location.href = '/cashier-motel/dashboard.html';
+    }
+  </script>
+</body>
+</html>

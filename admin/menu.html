@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Menu Management - Admin</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+  <link rel="stylesheet" href="/assets/css/theme.css">
+  <link rel="stylesheet" href="/assets/css/layout.css">
+  <link rel="stylesheet" href="/assets/css/components.css">
+</head>
+<body>
+  <div class="topbar">
+    <div class="topbar-left">
+      <button class="topbar-menu-toggle"><i class="bi bi-list"></i></button>
+      <div class="topbar-brand">
+        <img src="/assets/img/logo.svg" alt="Logo">
+        <span>Menu</span>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="topbar-user">
+        <div class="topbar-user-avatar">A</div>
+        <div class="topbar-user-info">
+          <div class="user-name">Admin</div>
+          <div class="user-role">Admin</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sidebar-overlay"></div>
+  <div class="sidebar"></div>
+
+  <div class="layout-wrapper">
+    <div class="main-content">
+      <div class="page-wrapper">
+        <div class="page-header">
+          <h1>Menu Management</h1>
+          <p>Manage menu categories and items</p>
+        </div>
+
+        <!-- Categories Section -->
+        <div class="section">
+          <div class="section-header">
+            <h3 class="section-title">Menu Categories</h3>
+            <button class="btn btn-sm btn-primary" onclick="openCategoryModal()">
+              <i class="bi bi-plus"></i> Add Category
+            </button>
+          </div>
+
+          <div id="categoriesTableContainer"></div>
+        </div>
+
+        <!-- Items Section -->
+        <div class="section">
+          <div class="section-header">
+            <h3 class="section-title">Menu Items</h3>
+            <div style="display: flex; gap: 0.5rem;">
+              <input type="text" id="searchItems" placeholder="Search items..." class="search-box" onkeyup="filterItems()">
+              <button class="btn btn-sm btn-primary" onclick="openItemModal()">
+                <i class="bi bi-plus"></i> Add Item
+              </button>
+            </div>
+          </div>
+
+          <div id="itemsTableContainer"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Category Modal -->
+  <div id="categoryModal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="categoryModalTitle">Add Category</h2>
+        <button class="modal-close" onclick="closeCategoryModal()"><i class="bi bi-x"></i></button>
+      </div>
+      <div class="modal-body">
+        <form id="categoryForm">
+          <div class="form-group">
+            <label for="catName">Category Name *</label>
+            <input type="text" id="catName" name="name" required>
+          </div>
+
+          <div class="form-group">
+            <label for="catDescription">Description</label>
+            <textarea id="catDescription" name="description" rows="2"></textarea>
+          </div>
+
+          <div class="form-group">
+            <label for="catSequence">Display Order</label>
+            <input type="number" id="catSequence" name="displayOrder" min="1" value="1">
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" onclick="closeCategoryModal()">Cancel</button>
+        <button class="btn btn-primary" onclick="saveCategory()">Save Category</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Item Modal -->
+  <div id="itemModal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="itemModalTitle">Add Menu Item</h2>
+        <button class="modal-close" onclick="closeItemModal()"><i class="bi bi-x"></i></button>
+      </div>
+      <div class="modal-body">
+        <form id="itemForm">
+          <div class="form-group">
+            <label for="itemName">Item Name *</label>
+            <input type="text" id="itemName" name="name" required>
+          </div>
+
+          <div class="form-group">
+            <label for="itemCategory">Category *</label>
+            <select id="itemCategory" name="categoryId" required></select>
+          </div>
+
+          <div class="form-group">
+            <label for="itemPrice">Price *</label>
+            <input type="number" id="itemPrice" name="price" step="0.01" min="0" required>
+          </div>
+
+          <div class="form-group">
+            <label for="itemDescription">Description</label>
+            <textarea id="itemDescription" name="description" rows="2"></textarea>
+          </div>
+
+          <div class="form-group">
+            <label for="itemAvailable">
+              <input type="checkbox" id="itemAvailable" name="available" checked>
+              Available for Order
+            </label>
+          </div>
+
+          <div class="form-group">
+            <label for="itemNutrition">Nutritional Info</label>
+            <input type="text" id="itemNutrition" name="nutritionalInfo" placeholder="e.g., 450 cal, Vegetarian">
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" onclick="closeItemModal()">Cancel</button>
+        <button class="btn btn-primary" onclick="saveItem()">Save Item</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/assets/js/store.js"></script>
+  <script src="/assets/js/auth.js"></script>
+  <script src="/assets/js/app.js"></script>
+  <script src="/assets/js/ui.js"></script>
+  <script src="/assets/js/admin.js"></script>
+  <script>
+    const currentUser = auth.getCurrentUser();
+    const currentShopId = currentUser.shopId;
+    const shop = store.getShop(currentShopId);
+    let editingCategoryId = null;
+    let editingItemId = null;
+
+    document.addEventListener('DOMContentLoaded', function() {
+      auth.requireRole('ADMIN');
+      
+      UI.setupModalClose('categoryModal');
+      UI.setupModalClose('itemModal');
+
+      loadCategories();
+      loadItems();
+    });
+
+    // ===== CATEGORIES =====
+
+    function loadCategories() {
+      const categories = store.getMenuCategories(currentShopId);
+      
+      let html = '<table class="table">';
+      html += `<thead><tr>
+        <th>Category Name</th>
+        <th>Description</th>
+        <th>Item Count</th>
+        <th>Actions</th>
+      </tr></thead><tbody>`;
+
+      if (categories.length === 0) {
+        html += `<tr><td colspan="4" style="text-align: center; padding: 2rem;">No categories</td></tr>`;
+      } else {
+        categories.forEach(cat => {
+          const itemCount = store.getMenuItems(currentShopId).filter(i => i.categoryId === cat.id).length;
+          html += `<tr>
+            <td><strong>${cat.name}</strong></td>
+            <td>${cat.description || '-'}</td>
+            <td>${itemCount}</td>
+            <td>
+              <button class="btn btn-xs btn-secondary" onclick="editCategory('${cat.id}')"><i class="bi bi-pencil"></i></button>
+              <button class="btn btn-xs btn-danger" onclick="deleteCategory('${cat.id}')"><i class="bi bi-trash"></i></button>
+            </td>
+          </tr>`;
+        });
+      }
+
+      html += '</tbody></table>';
+      document.getElementById('categoriesTableContainer').innerHTML = html;
+    }
+
+    function openCategoryModal() {
+      editingCategoryId = null;
+      document.getElementById('categoryModalTitle').textContent = 'Add Category';
+      document.getElementById('categoryForm').reset();
+      UI.showModal('categoryModal', true);
+    }
+
+    function editCategory(catId) {
+      editingCategoryId = catId;
+      const cat = store.getMenuCategory(catId);
+      
+      document.getElementById('categoryModalTitle').textContent = 'Edit Category';
+      document.getElementById('catName').value = cat.name;
+      document.getElementById('catDescription').value = cat.description || '';
+      document.getElementById('catSequence').value = cat.displayOrder || 1;
+      
+      UI.showModal('categoryModal', true);
+    }
+
+    function saveCategory() {
+      const form = document.getElementById('categoryForm');
+      if (!form.checkValidity()) {
+        UI.showAlert('Please fill in all required fields', 'danger');
+        return;
+      }
+
+      const data = {
+        name: document.getElementById('catName').value,
+        description: document.getElementById('catDescription').value,
+        displayOrder: parseInt(document.getElementById('catSequence').value)
+      };
+
+      if (editingCategoryId) {
+        store.updateMenuCategory(editingCategoryId, data);
+      } else {
+        store.createMenuCategory(currentShopId, data);
+      }
+
+      closeCategoryModal();
+      loadCategories();
+      loadItemCategorySelect();
+      UI.showAlert('Category saved', 'success');
+    }
+
+    function closeCategoryModal() {
+      UI.showModal('categoryModal', false);
+      editingCategoryId = null;
+    }
+
+    function deleteCategory(catId) {
+      const items = store.getMenuItems(currentShopId).filter(i => i.categoryId === catId);
+      
+      if (items.length > 0) {
+        UI.showAlert(`Cannot delete. ${items.length} item(s) are in this category.`, 'danger');
+        return;
+      }
+
+      if (confirm('Delete this category?')) {
+        store.deleteMenuCategory(catId);
+        loadCategories();
+        UI.showAlert('Category deleted', 'success');
+      }
+    }
+
+    // ===== ITEMS =====
+
+    function loadItems() {
+      const items = store.getMenuItems(currentShopId);
+      
+      let html = '<table class="table">';
+      html += `<thead><tr>
+        <th>Item Name</th>
+        <th>Category</th>
+        <th>Price</th>
+        <th>Status</th>
+        <th>Actions</th>
+      </tr></thead><tbody>`;
+
+      if (items.length === 0) {
+        html += `<tr><td colspan="5" style="text-align: center; padding: 2rem;">No items</td></tr>`;
+      } else {
+        items.forEach(item => {
+          const cat = store.getMenuCategory(item.categoryId);
+          const badge = item.available 
+            ? '<span class="badge badge-success">Available</span>' 
+            : '<span class="badge badge-danger">Unavailable</span>';
+          
+          html += `<tr>
+            <td><strong>${item.name}</strong>${item.description ? `<br><small>${item.description}</small>` : ''}</td>
+            <td>${cat?.name || 'N/A'}</td>
+            <td>${UI.formatCurrency(item.price, shop.currency)}</td>
+            <td>${badge}</td>
+            <td>
+              <button class="btn btn-xs btn-secondary" onclick="editItem('${item.id}')"><i class="bi bi-pencil"></i></button>
+              <button class="btn btn-xs btn-warning" onclick="toggleItemAvailability('${item.id}', ${!item.available})">${item.available ? 'Disable' : 'Enable'}</button>
+              <button class="btn btn-xs btn-danger" onclick="deleteItem('${item.id}')"><i class="bi bi-trash"></i></button>
+            </td>
+          </tr>`;
+        });
+      }
+
+      html += '</tbody></table>';
+      document.getElementById('itemsTableContainer').innerHTML = html;
+    }
+
+    function filterItems() {
+      const query = document.getElementById('searchItems').value.toLowerCase();
+      const items = store.getMenuItems(currentShopId).filter(i => i.name.toLowerCase().includes(query));
+      
+      let html = '<table class="table">';
+      html += `<thead><tr>
+        <th>Item Name</th>
+        <th>Category</th>
+        <th>Price</th>
+        <th>Status</th>
+        <th>Actions</th>
+      </tr></thead><tbody>`;
+
+      if (items.length === 0) {
+        html += `<tr><td colspan="5" style="text-align: center; padding: 2rem;">No items found</td></tr>`;
+      } else {
+        items.forEach(item => {
+          const cat = store.getMenuCategory(item.categoryId);
+          const badge = item.available 
+            ? '<span class="badge badge-success">Available</span>' 
+            : '<span class="badge badge-danger">Unavailable</span>';
+          
+          html += `<tr>
+            <td><strong>${item.name}</strong>${item.description ? `<br><small>${item.description}</small>` : ''}</td>
+            <td>${cat?.name || 'N/A'}</td>
+            <td>${UI.formatCurrency(item.price, shop.currency)}</td>
+            <td>${badge}</td>
+            <td>
+              <button class="btn btn-xs btn-secondary" onclick="editItem('${item.id}')"><i class="bi bi-pencil"></i></button>
+              <button class="btn btn-xs btn-warning" onclick="toggleItemAvailability('${item.id}', ${!item.available})">${item.available ? 'Disable' : 'Enable'}</button>
+              <button class="btn btn-xs btn-danger" onclick="deleteItem('${item.id}')"><i class="bi bi-trash"></i></button>
+            </td>
+          </tr>`;
+        });
+      }
+
+      html += '</tbody></table>';
+      document.getElementById('itemsTableContainer').innerHTML = html;
+    }
+
+    function loadItemCategorySelect() {
+      const categories = store.getMenuCategories(currentShopId);
+      const select = document.getElementById('itemCategory');
+      select.innerHTML = '<option value="">-- Select Category --</option>';
+
+      categories.forEach(cat => {
+        const option = document.createElement('option');
+        option.value = cat.id;
+        option.textContent = cat.name;
+        select.appendChild(option);
+      });
+    }
+
+    function openItemModal() {
+      editingItemId = null;
+      document.getElementById('itemModalTitle').textContent = 'Add Menu Item';
+      document.getElementById('itemForm').reset();
+      document.getElementById('itemAvailable').checked = true;
+      loadItemCategorySelect();
+      UI.showModal('itemModal', true);
+    }
+
+    function editItem(itemId) {
+      editingItemId = itemId;
+      const item = store.getMenuItem(itemId);
+      
+      document.getElementById('itemModalTitle').textContent = 'Edit Menu Item';
+      document.getElementById('itemName').value = item.name;
+      document.getElementById('itemPrice').value = item.price;
+      document.getElementById('itemDescription').value = item.description || '';
+      document.getElementById('itemAvailable').checked = item.available;
+      document.getElementById('itemNutrition').value = item.nutritionalInfo || '';
+      
+      loadItemCategorySelect();
+      document.getElementById('itemCategory').value = item.categoryId;
+      
+      UI.showModal('itemModal', true);
+    }
+
+    function saveItem() {
+      const form = document.getElementById('itemForm');
+      if (!form.checkValidity()) {
+        UI.showAlert('Please fill in all required fields', 'danger');
+        return;
+      }
+
+      const data = {
+        name: document.getElementById('itemName').value,
+        categoryId: document.getElementById('itemCategory').value,
+        price: parseFloat(document.getElementById('itemPrice').value),
+        description: document.getElementById('itemDescription').value,
+        available: document.getElementById('itemAvailable').checked,
+        nutritionalInfo: document.getElementById('itemNutrition').value
+      };
+
+      if (editingItemId) {
+        store.updateMenuItem(editingItemId, data);
+      } else {
+        store.createMenuItem(currentShopId, data);
+      }
+
+      closeItemModal();
+      loadItems();
+      UI.showAlert('Item saved', 'success');
+    }
+
+    function closeItemModal() {
+      UI.showModal('itemModal', false);
+      editingItemId = null;
+    }
+
+    function toggleItemAvailability(itemId, available) {
+      store.updateMenuItem(itemId, { available });
+      loadItems();
+      UI.showAlert(available ? 'Item enabled' : 'Item disabled', 'success');
+    }
+
+    function deleteItem(itemId) {
+      const item = store.getMenuItem(itemId);
+      if (confirm(`Delete "${item.name}"?`)) {
+        store.deleteMenuItem(itemId);
+        loadItems();
+        UI.showAlert('Item deleted', 'success');
+      }
+    }
+  </script>
+</body>
+</html>

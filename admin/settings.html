@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Settings - Admin</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+  <link rel="stylesheet" href="/assets/css/theme.css">
+  <link rel="stylesheet" href="/assets/css/layout.css">
+  <link rel="stylesheet" href="/assets/css/components.css">
+</head>
+<body>
+  <div class="topbar">
+    <div class="topbar-left">
+      <button class="topbar-menu-toggle"><i class="bi bi-list"></i></button>
+      <div class="topbar-brand">
+        <img src="/assets/img/logo.svg" alt="Logo">
+        <span>Settings</span>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="topbar-user">
+        <div class="topbar-user-avatar">A</div>
+        <div class="topbar-user-info">
+          <div class="user-name">Admin</div>
+          <div class="user-role">Admin</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sidebar-overlay"></div>
+  <div class="sidebar"></div>
+
+  <div class="layout-wrapper">
+    <div class="main-content">
+      <div class="page-wrapper">
+        <div class="page-header">
+          <h1>Hotel Settings</h1>
+          <p>Configure hotel branding and operational settings</p>
+        </div>
+
+        <div class="grid grid-2">
+          <!-- Hotel Settings -->
+          <div class="section">
+            <div class="section-header">
+              <h3 class="section-title">Hotel Information</h3>
+            </div>
+
+            <form id="settingsForm">
+              <div class="form-group">
+                <label for="hotelName">Hotel Name *</label>
+                <input type="text" id="hotelName" name="name" required>
+              </div>
+
+              <div class="form-group">
+                <label for="hotelLocation">Location *</label>
+                <input type="text" id="hotelLocation" name="location" required>
+              </div>
+
+              <div class="form-group">
+                <label for="hotelPhone">Phone *</label>
+                <input type="tel" id="hotelPhone" name="phone" required>
+              </div>
+
+              <div class="form-group">
+                <label for="hotelEmail">Email</label>
+                <input type="email" id="hotelEmail" name="email">
+              </div>
+
+              <div class="form-group">
+                <label for="hotelCurrency">Currency *</label>
+                <select id="hotelCurrency" name="currency" required>
+                  <option value="KES">KES - Kenya Shilling</option>
+                  <option value="USD">USD - US Dollar</option>
+                  <option value="EUR">EUR - Euro</option>
+                  <option value="GBP">GBP - British Pound</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="hotelVat">VAT Rate (%)</label>
+                <input type="number" id="hotelVat" name="vat" min="0" max="100" step="0.01">
+              </div>
+
+              <button type="submit" class="btn btn-primary btn-block">
+                <i class="bi bi-check"></i> Save Settings
+              </button>
+            </form>
+          </div>
+
+          <!-- Receipt Settings -->
+          <div class="section">
+            <div class="section-header">
+              <h3 class="section-title">Receipt Settings</h3>
+            </div>
+
+            <form id="receiptForm">
+              <div class="form-group">
+                <label for="motelPrefix">Motel Receipt Prefix *</label>
+                <input type="text" id="motelPrefix" name="motelPrefix" placeholder="MCK" maxlength="5" required>
+              </div>
+
+              <div class="form-group">
+                <label for="restaurantPrefix">Restaurant Receipt Prefix *</label>
+                <input type="text" id="restaurantPrefix" name="restaurantPrefix" placeholder="RES" maxlength="5" required>
+              </div>
+
+              <div class="form-group">
+                <label for="receiptFooter">Receipt Footer Message</label>
+                <textarea id="receiptFooter" name="footerMessage" rows="3" placeholder="Thank you for your business!"></textarea>
+              </div>
+
+              <button type="submit" class="btn btn-primary btn-block">
+                <i class="bi bi-check"></i> Save Receipt Settings
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <!-- System Info -->
+        <div class="section">
+          <div class="section-header">
+            <h3 class="section-title">System Information</h3>
+          </div>
+
+          <div class="grid grid-4">
+            <div class="card card-stat">
+              <div class="card-body">
+                <div class="stat-value" id="totalRooms">0</div>
+                <div class="stat-label">Total Rooms</div>
+              </div>
+            </div>
+
+            <div class="card card-stat">
+              <div class="card-body">
+                <div class="stat-value" id="totalStaff">0</div>
+                <div class="stat-label">Staff Users</div>
+              </div>
+            </div>
+
+            <div class="card card-stat">
+              <div class="card-body">
+                <div class="stat-value" id="menuItems">0</div>
+                <div class="stat-label">Menu Items</div>
+              </div>
+            </div>
+
+            <div class="card card-stat">
+              <div class="card-body">
+                <div class="stat-value" id="dbSize">0 KB</div>
+                <div class="stat-label">Database Size</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Danger Zone -->
+        <div class="section">
+          <div class="section-header">
+            <h3 class="section-title" style="color: var(--color-danger);">Danger Zone</h3>
+          </div>
+
+          <div style="background: var(--color-danger-light); padding: 1rem; border-radius: var(--radius-sm); margin-bottom: 1rem;">
+            <p><strong>Warning:</strong> These actions cannot be undone. Please use with caution.</p>
+          </div>
+
+          <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+            <button class="btn btn-secondary" onclick="exportData()">
+              <i class="bi bi-download"></i> Export Data
+            </button>
+            <button class="btn btn-danger" onclick="clearAllData()">
+              <i class="bi bi-exclamation-circle"></i> Clear All Data
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/assets/js/store.js"></script>
+  <script src="/assets/js/auth.js"></script>
+  <script src="/assets/js/app.js"></script>
+  <script src="/assets/js/ui.js"></script>
+  <script>
+    const currentUser = auth.getCurrentUser();
+    const currentShopId = currentUser.shopId;
+
+    document.addEventListener('DOMContentLoaded', function() {
+      auth.requireRole('ADMIN');
+      
+      loadSettings();
+      loadSystemInfo();
+
+      document.getElementById('settingsForm').addEventListener('submit', saveSettings);
+      document.getElementById('receiptForm').addEventListener('submit', saveReceiptSettings);
+    });
+
+    function loadSettings() {
+      const shop = store.getShop(currentShopId);
+      
+      document.getElementById('hotelName').value = shop.name;
+      document.getElementById('hotelLocation').value = shop.location;
+      document.getElementById('hotelPhone').value = shop.phone;
+      document.getElementById('hotelEmail').value = shop.email || '';
+      document.getElementById('hotelCurrency').value = shop.currency;
+      document.getElementById('hotelVat').value = shop.vat || '';
+
+      const settings = store.getShopSettings(currentShopId) || {};
+      document.getElementById('motelPrefix').value = settings.motelReceiptPrefix || 'MCK';
+      document.getElementById('restaurantPrefix').value = settings.restaurantReceiptPrefix || 'RES';
+      document.getElementById('receiptFooter').value = settings.receiptFooterMessage || '';
+    }
+
+    function saveSettings(e) {
+      e.preventDefault();
+
+      const data = {
+        name: document.getElementById('hotelName').value,
+        location: document.getElementById('hotelLocation').value,
+        phone: document.getElementById('hotelPhone').value,
+        email: document.getElementById('hotelEmail').value,
+        currency: document.getElementById('hotelCurrency').value,
+        vat: parseFloat(document.getElementById('hotelVat').value) || 0
+      };
+
+      store.updateShop(currentShopId, data);
+      UI.showAlert('Settings saved successfully', 'success');
+    }
+
+    function saveReceiptSettings(e) {
+      e.preventDefault();
+
+      const settings = {
+        motelReceiptPrefix: document.getElementById('motelPrefix').value,
+        restaurantReceiptPrefix: document.getElementById('restaurantPrefix').value,
+        receiptFooterMessage: document.getElementById('receiptFooter').value
+      };
+
+      // Save custom settings in shop
+      const shop = store.getShop(currentShopId);
+      store.updateShop(currentShopId, { settings });
+
+      UI.showAlert('Receipt settings saved', 'success');
+    }
+
+    function loadSystemInfo() {
+      const rooms = store.getRooms(currentShopId).length;
+      const staff = store.getUsers(currentShopId).filter(u => u.role !== 'ADMIN' && u.role !== 'SUPER_ADMIN').length;
+      const items = store.getMenuItems(currentShopId).length;
+
+      // Estimate database size
+      const allData = store.getAllData();
+      const dbSize = Math.round(JSON.stringify(allData).length / 1024);
+
+      document.getElementById('totalRooms').textContent = rooms;
+      document.getElementById('totalStaff').textContent = staff;
+      document.getElementById('menuItems').textContent = items;
+      document.getElementById('dbSize').textContent = dbSize + ' KB';
+    }
+
+    function exportData() {
+      const data = store.getAllData();
+      const json = JSON.stringify(data, null, 2);
+      const blob = new Blob([json], { type: 'application/json' });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `hotel-data-${new Date().toISOString().split('T')[0]}.json`;
+      a.click();
+      window.URL.revokeObjectURL(url);
+
+      UI.showAlert('Data exported successfully', 'success');
+    }
+
+    function clearAllData() {
+      if (confirm('Are you sure? This will delete ALL data and cannot be undone. Type "DELETE" to confirm.')) {
+        const confirmation = prompt('Type "DELETE" to confirm:');
+        if (confirmation === 'DELETE') {
+          localStorage.clear();
+          UI.showAlert('All data cleared. Page will reload...', 'warning');
+          setTimeout(() => window.location.reload(), 2000);
+        }
+      }
+    }
+  </script>
+</body>
+</html>
