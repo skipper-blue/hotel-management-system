@@ -57,7 +57,7 @@ class UI {
         { href: '/admin/dashboard.html', label: 'Dashboard', icon: 'bi-speedometer2' },
         { href: '/admin/rooms.html', label: 'Rooms', icon: 'bi-door-closed' },
         { href: '/admin/guests.html', label: 'Guests', icon: 'bi-person-badge' },
-        { href: '/admin/stays.html', label: 'Stays', icon: 'bi-calendar-check' },
+        // Stays link removed per request
         { href: '/admin/menu.html', label: 'Menu', icon: 'bi-utensils' },
         { href: '/admin/users.html', label: 'Users', icon: 'bi-people' },
         { href: '/admin/reports.html', label: 'Reports', icon: 'bi-graph-up' },

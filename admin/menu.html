@@ -273,83 +273,56 @@
 
     // ===== ITEMS =====
 
-    function loadItems() {
-      const items = store.getMenuItems(currentShopId);
-      
-      let html = '<table class="table">';
-      html += `<thead><tr>
-        <th>Item Name</th>
-        <th>Category</th>
-        <th>Price</th>
-        <th>Status</th>
-        <th>Actions</th>
-      </tr></thead><tbody>`;
+    function renderMenuItems(items) {
+      const categories = store.getMenuCategories(currentShopId);
+      let html = '';
 
       if (items.length === 0) {
-        html += `<tr><td colspan="5" style="text-align: center; padding: 2rem;">No items</td></tr>`;
+        html = `<p style="text-align: center; padding: 2rem;">No items</p>`;
       } else {
-        items.forEach(item => {
-          const cat = store.getMenuCategory(item.categoryId);
-          const badge = item.available 
-            ? '<span class="badge badge-success">Available</span>' 
-            : '<span class="badge badge-danger">Unavailable</span>';
-          
-          html += `<tr>
-            <td><strong>${item.name}</strong>${item.description ? `<br><small>${item.description}</small>` : ''}</td>
-            <td>${cat?.name || 'N/A'}</td>
-            <td>${UI.formatCurrency(item.price, shop.currency)}</td>
-            <td>${badge}</td>
-            <td>
-              <button class="btn btn-xs btn-secondary" onclick="editItem('${item.id}')"><i class="bi bi-pencil"></i></button>
-              <button class="btn btn-xs btn-warning" onclick="toggleItemAvailability('${item.id}', ${!item.available})">${item.available ? 'Disable' : 'Enable'}</button>
-              <button class="btn btn-xs btn-danger" onclick="deleteItem('${item.id}')"><i class="bi bi-trash"></i></button>
-            </td>
-          </tr>`;
+        categories.forEach(cat => {
+          const catItems = items.filter(i => i.categoryId === cat.id);
+          if (catItems.length > 0) {
+            html += `<div class="menu-category">
+                      <h4>${cat.name}</h4>`;
+            catItems.forEach(item => {
+              const badge = item.available
+                ? ''
+                : '<span class="badge badge-danger">Unavailable</span>';
+
+              html += `<div class="menu-item">
+                        <div class="menu-item-info">
+                          <span class="name"><strong>${item.name}</strong>` +
+                            (item.description ? `<br><small>${item.description}</small>` : '') +
+                            `${badge}</span>
+                        </div>
+                        <div class="menu-item-right">
+                          <span class="price">${UI.formatCurrency(item.price, shop.currency)}</span>
+                          <span class="menu-item-actions">
+                            <button class="btn btn-xs btn-secondary" onclick="editItem('${item.id}')"><i class="bi bi-pencil"></i></button>
+                            <button class="btn btn-xs btn-warning" onclick="toggleItemAvailability('${item.id}', ${!item.available})">${item.available ? 'Disable' : 'Enable'}</button>
+                            <button class="btn btn-xs btn-danger" onclick="deleteItem('${item.id}')"><i class="bi bi-trash"></i></button>
+                          </span>
+                        </div>
+                      </div>`;
+            });
+            html += `</div>`;
+          }
         });
       }
 
-      html += '</tbody></table>';
       document.getElementById('itemsTableContainer').innerHTML = html;
+    }
+
+    function loadItems() {
+      const items = store.getMenuItems(currentShopId);
+      renderMenuItems(items);
     }
 
     function filterItems() {
       const query = document.getElementById('searchItems').value.toLowerCase();
       const items = store.getMenuItems(currentShopId).filter(i => i.name.toLowerCase().includes(query));
-      
-      let html = '<table class="table">';
-      html += `<thead><tr>
-        <th>Item Name</th>
-        <th>Category</th>
-        <th>Price</th>
-        <th>Status</th>
-        <th>Actions</th>
-      </tr></thead><tbody>`;
-
-      if (items.length === 0) {
-        html += `<tr><td colspan="5" style="text-align: center; padding: 2rem;">No items found</td></tr>`;
-      } else {
-        items.forEach(item => {
-          const cat = store.getMenuCategory(item.categoryId);
-          const badge = item.available 
-            ? '<span class="badge badge-success">Available</span>' 
-            : '<span class="badge badge-danger">Unavailable</span>';
-          
-          html += `<tr>
-            <td><strong>${item.name}</strong>${item.description ? `<br><small>${item.description}</small>` : ''}</td>
-            <td>${cat?.name || 'N/A'}</td>
-            <td>${UI.formatCurrency(item.price, shop.currency)}</td>
-            <td>${badge}</td>
-            <td>
-              <button class="btn btn-xs btn-secondary" onclick="editItem('${item.id}')"><i class="bi bi-pencil"></i></button>
-              <button class="btn btn-xs btn-warning" onclick="toggleItemAvailability('${item.id}', ${!item.available})">${item.available ? 'Disable' : 'Enable'}</button>
-              <button class="btn btn-xs btn-danger" onclick="deleteItem('${item.id}')"><i class="bi bi-trash"></i></button>
-            </td>
-          </tr>`;
-        });
-      }
-
-      html += '</tbody></table>';
-      document.getElementById('itemsTableContainer').innerHTML = html;
+      renderMenuItems(items);
     }
 
     function loadItemCategorySelect() {
